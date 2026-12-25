@@ -8,7 +8,8 @@ has no dependencies and no build step.
 
 **[Guide](https://aewing.github.io/simp/guide)** ·
 **[Examples](https://aewing.github.io/simp/examples)** ·
-**[Playground](https://aewing.github.io/simp/playground)**
+**[Playground](https://aewing.github.io/simp/playground)** ·
+**[Benchmarks](https://aewing.github.io/simp/benchmarks)**
 
 ## Start
 

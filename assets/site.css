@@ -700,6 +700,10 @@ dl {
 
 .charts {
   gap: 48px;
+
+  p + & {
+    margin-block-start: 32px;
+  }
 }
 
 .chart {

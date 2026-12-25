@@ -1,0 +1,201 @@
+{
+  "runtime": "node",
+  "version": "24.24.0",
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4
+  },
+  "rounds": 5,
+  "seconds": 3,
+  "results": [
+    {
+      "id": "node",
+      "name": "No framework",
+      "packages": 0,
+      "bytes": 0,
+      "startup": {
+        "median": 72,
+        "low": 54,
+        "high": 97
+      },
+      "page": {
+        "median": 30114,
+        "low": 28966,
+        "high": 35593,
+        "p99": 4,
+        "cpu": 1.02
+      },
+      "json": {
+        "median": 45263,
+        "low": 41569,
+        "high": 55172,
+        "p99": 2,
+        "cpu": 0.99
+      }
+    },
+    {
+      "id": "simp",
+      "name": "simp",
+      "packages": 0,
+      "bytes": 22770,
+      "startup": {
+        "median": 72,
+        "low": 64,
+        "high": 79
+      },
+      "page": {
+        "median": 12071,
+        "low": 11191,
+        "high": 12908,
+        "p99": 8,
+        "cpu": 1.04
+      },
+      "json": {
+        "median": 27381,
+        "low": 22984,
+        "high": 30867,
+        "p99": 3,
+        "cpu": 0.99
+      },
+      "kept": {
+        "median": 38368,
+        "low": 31661,
+        "high": 39997,
+        "p99": 3,
+        "cpu": 0.99
+      },
+      "gzip": {
+        "median": 8041,
+        "low": 6568,
+        "high": 8393,
+        "p99": 13,
+        "cpu": 1.02
+      }
+    },
+    {
+      "id": "express",
+      "name": "Express",
+      "packages": 66,
+      "bytes": 2660159,
+      "startup": {
+        "median": 107,
+        "low": 81,
+        "high": 129
+      },
+      "page": {
+        "median": 12379,
+        "low": 7394,
+        "high": 13497,
+        "p99": 8,
+        "cpu": 1.02
+      },
+      "json": {
+        "median": 25408,
+        "low": 22093,
+        "high": 26866,
+        "p99": 4,
+        "cpu": 1
+      }
+    },
+    {
+      "id": "fastify",
+      "name": "Fastify",
+      "packages": 51,
+      "bytes": 9399968,
+      "startup": {
+        "median": 140,
+        "low": 122,
+        "high": 268
+      },
+      "page": {
+        "median": 17600,
+        "low": 14831,
+        "high": 18674,
+        "p99": 5,
+        "cpu": 1.02
+      },
+      "json": {
+        "median": 44170,
+        "low": 41242,
+        "high": 44809,
+        "p99": 2,
+        "cpu": 0.99
+      }
+    },
+    {
+      "id": "hono",
+      "name": "Hono",
+      "packages": 2,
+      "bytes": 860878,
+      "startup": {
+        "median": 87,
+        "low": 67,
+        "high": 113
+      },
+      "page": {
+        "median": 16958,
+        "low": 15643,
+        "high": 18119,
+        "p99": 7,
+        "cpu": 1.03
+      },
+      "json": {
+        "median": 40960,
+        "low": 39203,
+        "high": 47294,
+        "p99": 2,
+        "cpu": 0.99
+      }
+    },
+    {
+      "id": "astro",
+      "name": "Astro",
+      "packages": 215,
+      "bytes": 167390472,
+      "startup": {
+        "median": 148,
+        "low": 123,
+        "high": 175
+      },
+      "page": {
+        "median": 3135,
+        "low": 2727,
+        "high": 4211,
+        "p99": 34,
+        "cpu": 1.31
+      },
+      "json": {
+        "median": 4846,
+        "low": 4190,
+        "high": 5315,
+        "p99": 28,
+        "cpu": 1.24
+      }
+    },
+    {
+      "id": "next",
+      "name": "Next.js",
+      "packages": 26,
+      "bytes": 351069249,
+      "startup": {
+        "median": 391,
+        "low": 353,
+        "high": 479
+      },
+      "page": {
+        "median": 441,
+        "low": 250,
+        "high": 578,
+        "p99": 369,
+        "cpu": 1.33
+      },
+      "json": {
+        "median": 1366,
+        "low": 1114,
+        "high": 1678,
+        "p99": 67,
+        "cpu": 1.19
+      }
+    }
+  ]
+}

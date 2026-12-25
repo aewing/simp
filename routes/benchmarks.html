@@ -13,8 +13,8 @@
 <section class="band">
   <h2>What you install</h2>
   <p>
-    The area of each square is what <code>npm install</code> puts on your disk.
-    simp is the orange speck.
+    The area of each square is what a framework puts on your disk, with the
+    packages it needs. simp is the orange speck.
   </p>
   <ul class="squares">
     {{#squares}}
@@ -41,7 +41,13 @@
   <p>
     The page lists 20 articles and counts its views, so it has to be rendered
     again for every request. “No framework” is the same page written by hand on
-    <code>node:http</code>, to show what a framework costs.
+    <code>node:http</code>, to show what a framework costs. On Bun, simp and
+    Hono use Bun's own server in place of <code>node:http</code>.
+  </p>
+  <p>
+    On Node, simp is about as fast as Express, and Hono and Fastify are faster.
+    On Bun, simp passes Fastify for pages but not for JSON, and Hono is faster
+    at both.
   </p>
   <div class="pair charts">
     {{#charts.page}}
