@@ -1,0 +1,458 @@
+/// simp-front: sockets, HTTP and finished pages. JavaScript answers everything else.
+///
+/// One thread, no locks. The process that starts it is connected as file descriptor 3, where many
+/// requests arrive in one read and many answers leave in one write.
+///
+/// Every message is six u32 and then bytes. To JavaScript: size, slot, gen, kind, target size,
+/// headers size, then the target, the header lines and the body. From JavaScript: size, slot, gen,
+/// status, keep, headers size, then the header lines and the body. slot and gen name the client,
+/// and size counts the whole message.
+///
+/// keep is for how many milliseconds to send the same answer again, or MORE if the body goes on in
+/// later messages, which have status 0. JavaScript waits for MORE_PLEASE before it sends a lot.
+namespace simp.front
+
+priv const HEADER: u64 = 24
+priv const MORE: u32 = 0xffff_ffff
+priv const BROKEN: u32 = 1
+
+/// What a message to JavaScript is, when it is not one of the methods.
+priv const MORE_PLEASE: u32 = 8
+priv const GONE: u32 = 9
+
+priv const LINK_FD: i32 = 3
+
+priv const MAX_CLIENTS: u64 = 10_000
+priv const MAX_BODY: u64 = 16_777_216
+priv const MAX_KEPT: u64 = 67_108_864
+/// How much to hold for a client that is slow to read, or that asks without waiting for answers.
+priv const MAX_AHEAD: u64 = 262_144
+priv const IDLE_MS: u64 = 60_000
+priv const LINGER_MS: u64 = 2_000
+
+priv const LISTENER: u64 = 0
+priv const LINK: u64 = 1
+priv const CLIENTS: u64 = 2
+
+struct Client {
+    fd: i32
+    http: http.Conn
+    gen: u32 = 0
+    seen_ms: u64
+    interest: std.sys.Interest
+
+    /// About the request being answered.
+    is_head: bool = false
+    is_old: bool = false
+    close: bool = false
+    /// The message for JavaScript, while the request's body arrives.
+    message: std.bytes.Bytes
+    uploading: bool = false
+    /// Where to keep the answer, if it may be sent again.
+    key: std.bytes.Bytes
+
+    /// JavaScript has the request, and has not finished its answer.
+    waiting: bool = false
+    streaming: bool = false
+    chunked: bool = false
+    /// JavaScript has not heard that everything it sent has left.
+    unheard: bool = false
+    /// The last answer was a refusal. What the client still sends is ignored.
+    leaving: bool = false
+}
+
+/// The connection to JavaScript.
+struct Link { rx: std.bytes.Bytes, tx: std.bytes.Bytes, sent: u64 = 0, blocked: bool = false }
+
+/// An answer to send again.
+struct Page { status: u16, headers: Vec<u8>, body: Vec<u8>, until_ms: u64 }
+
+struct Kept { pages: std.SecureMap<Vec<u8>, Page>, size: u64 = 0 }
+
+struct Front {
+    poll: std.sys.Poller
+    sockets: http.SocketTransport
+    link: Link
+    kept: Kept
+    clients: Vec<Client> = []
+    free: Vec<u64> = []
+    /// Clients to look at before waiting again.
+    ready: Vec<u64> = []
+}
+
+fn config() -> http.Config { http.Config { max_body: MAX_BODY } }
+
+fn new_client(fd: i32, gen: u32, now_ms: u64) -> Client {
+    Client { fd, gen, seen_ms: now_ms, interest: std.sys.Interest.of(.Readable), http: http.Conn.open(config(), now_ms), message: std.bytes.Bytes.new(), key: std.bytes.Bytes.new() }
+}
+
+fn kind_of(m: http.Method) -> u32 {
+    match m {
+        .Get => 0, .Head => 1, .Post => 2, .Put => 3, .Patch => 4, .Delete => 5, .Options => 6
+        _ => 7
+    }
+}
+
+fn put_header(mut out: std.bytes.Bytes, slot: u64, gen: u32, kind: u32, target: u64, headers: u64) {
+    out.push_u32_le(HEADER.to_u32())
+    out.push_u32_le(slot.to_u32())
+    out.push_u32_le(gen)
+    out.push_u32_le(kind)
+    out.push_u32_le(target.to_u32())
+    out.push_u32_le(headers.to_u32())
+}
+
+/// Begins an answer. `size` is missing when the body has not all arrived.
+fn put_head(mut c: Client, status: u16, headers: [u8], size: Option<u64>, date: [u8]) {
+    let line = http.status_line(status)
+    if line.is_empty() {
+        c.http.tx.push_str("HTTP/1.1 ")
+        c.http.tx.push_u64(status.to_u64())
+        c.http.tx.push_str(" \r\n")
+    } else {
+        c.http.tx.push_str(line)
+    }
+    c.http.tx.push_bytes(date)
+    c.http.tx.push_bytes(headers)
+    if c.close { c.http.tx.push_str("Connection: close\r\n") }
+    if c.chunked { c.http.tx.push_str("Transfer-Encoding: chunked\r\n") }
+    if size is .Some(n) && status != 204 && status != 304 {
+        c.http.tx.push_str("Content-Length: ")
+        c.http.tx.push_u64(n)
+        c.http.tx.push_str("\r\n")
+    }
+    c.http.tx.push_str("\r\n")
+}
+
+fn refuse(mut c: Client, status: u16, date: [u8]) {
+    let body = http.reason(status)
+    c.close = true
+    c.leaving = true
+    c.uploading = false
+    c.chunked = false
+    put_head(mut c, status, b"Content-Type: text/plain\r\n", .Some(body.len()), date)
+    if !c.is_head { c.http.tx.push_bytes(body) }
+}
+
+/// Answers what a client has asked, until something has to wait. True if that is the client, which
+/// has a lot to read first.
+fn advance(mut c: Client, slot: u64, mut link: Link, kept: Kept, now: http.Now) -> bool {
+    while !c.waiting && (!c.close || c.uploading) {
+        if c.http.tx.len() > MAX_AHEAD { return true }
+        if c.uploading {
+            match http.Conn.take_body_chunk(mut c.http, config(), mut c.message, now.ms) {
+                .NeedMore => return false
+                .Data { complete, .. } => if complete { ask(mut c, mut link) } else { return false }
+                .Complete => ask(mut c, mut link)
+                .Refused { status } => refuse(mut c, status, now.date)
+            }
+            continue
+        }
+        let at = c.http.at
+        match http.next_head(c.http.rx.view_range(at, c.http.rx.len()), mut c.http.scan, http.ConnLimits { max_head: 16_384, max_headers: 100 }) {
+            .More => return false
+            .Refused { status, .. } => refuse(mut c, status, now.date)
+            .Whole { head, end } => begin(mut c, slot, mut link, kept, head, end, now)
+        }
+    }
+    false
+}
+
+fn span(rx: [u8], s: std.bytes.Span) -> [u8] { rx[s.off.to_u64()..s.off.to_u64() + s.len.to_u64()] }
+
+/// Answers a request with a page that was kept, or starts to pass it on.
+fn begin(mut c: Client, slot: u64, mut link: Link, kept: Kept, head: http.RequestHead, end: u64, now: http.Now) {
+    c.is_head = head.method is .Head
+    c.is_old = head.minor == 0
+    c.close = !head.keep_alive || c.is_old
+    c.chunked = false
+    c.key.clear()
+
+    let rx = c.http.rx.view_range(c.http.at, c.http.at + end)
+    let is_read = (head.method is .Get | .Head) && head.content_length == 0 && !head.chunked
+    if is_read {
+        // A page can differ by these three, and by nothing else.
+        c.key.push_bytes(span(rx, http.header(rx, head, "Host") ?? std.bytes.Span { off: 0, len: 0 }))
+        c.key.push_byte(10)
+        c.key.push_bytes(span(rx, http.header(rx, head, "Accept-Encoding") ?? std.bytes.Span { off: 0, len: 0 }))
+        c.key.push_byte(10)
+        c.key.push_bytes(span(rx, head.target))
+    }
+    let place: Option<u64> = if is_read { kept.pages.index_of_slice_opt(c.key.view_of()) } else { .None }
+    if place is .Some(i) && kept.pages.values_view()[i].until_ms > now.ms {
+        let page = kept.pages.values_view()[i]
+        put_head(mut c, page.status, page.headers, .Some(page.body.len()), now.date)
+        if !c.is_head { c.http.tx.push_bytes(page.body) }
+        let _ = http.Conn.begin_body_stream(mut c.http, config(), head, end, now.ms)
+        return
+    }
+    if c.is_head { c.key.clear() }
+
+    put_header(mut c.message, slot, c.gen, kind_of(head.method), head.target.len.to_u64(), head.headers.len.to_u64())
+    c.message.push_bytes(span(rx, head.target))
+    c.message.push_bytes(span(rx, head.headers))
+    match http.Conn.begin_body_stream(mut c.http, config(), head, end, now.ms) {
+        .Complete => ask(mut c, mut link)
+        .Refused { status } => refuse(mut c, status, now.date)
+        .Streaming { .. } => {
+            c.uploading = true
+            if head.expect_continue { c.http.tx.push_str("HTTP/1.1 100 Continue\r\n\r\n") }
+        }
+    }
+}
+
+/// Passes a whole request on to JavaScript.
+fn ask(mut c: Client, mut link: Link) {
+    c.uploading = false
+    c.waiting = true
+    c.message.put_u32_le(0, c.message.len().to_u32())
+    link.tx.push_bytes(c.message.view_of())
+    if c.message.cap() > MAX_AHEAD { c.message = std.bytes.Bytes.new() } else { c.message.clear() }
+}
+
+/// Hands every whole message from JavaScript to the client it is for.
+fn answers(mut f: Front, now: http.Now) {
+    let at: u64 = 0
+    while at + HEADER <= f.link.rx.len() {
+        let size = std.bytes.load_u32_le(f.link.rx.view_of(), at).to_u64()
+        if size < HEADER || at + size > f.link.rx.len() { break }
+        let message = f.link.rx.view_range(at, at + size)
+        let slot = std.bytes.load_u32_le(message, 4).to_u64()
+        let gen = std.bytes.load_u32_le(message, 8)
+        // The client may have left, and someone else may have its slot by now.
+        if slot < f.clients.len() && f.clients[slot].waiting && f.clients[slot].gen == gen {
+            answer(mut f.clients[slot], mut f.kept, message, now)
+            f.ready.push(slot)
+        } else if std.bytes.load_u32_le(message, 16) == MORE {
+            put_header(mut f.link.tx, slot, gen, GONE, 0, 0)
+        }
+        at += size
+    }
+    f.link.rx.consume(at)
+}
+
+fn answer(mut c: Client, mut kept: Kept, message: [u8], now: http.Now) {
+    let status = std.bytes.load_u32_le(message, 12).to_u16()
+    let keep = std.bytes.load_u32_le(message, 16)
+    let split = HEADER + std.bytes.load_u32_le(message, 20).to_u64()
+    let headers = message[HEADER..split]
+    let body = message[split..message.len]
+    let more = keep == MORE
+
+    if status > 0 {
+        if more {
+            let lines = std.bytes.Span { off: 0, len: headers.len.to_u32() }
+            let sized = try { let _ = http.header_in(headers, lines, "Content-Length")?; true } catch { std.NotFound { .. } => false }
+            c.streaming = true
+            // To HTTP/1.0, the end of the connection is the end of the body.
+            c.chunked = !sized && !c.is_old
+        }
+        // JavaScript gives the length itself when it leaves out the body.
+        put_head(mut c, status, headers, if more || (c.is_head && body.is_empty()) { .None } else { .Some(body.len) }, now.date)
+    } else if keep == BROKEN {
+        // There is no way to say so but to hang up before the end.
+        c.close = true
+        c.chunked = false
+    }
+    if c.chunked { http.encode_chunk(mut c.http.tx, body) } else { c.http.tx.push_bytes(body) }
+    c.unheard = more
+    if more { return }
+
+    if c.chunked { http.encode_final_chunk(mut c.http.tx) }
+    c.waiting = false
+    c.streaming = false
+    if status > 0 && keep > 0 && !c.key.is_empty() {
+        let size = c.key.len() + headers.len + body.len
+        kept.size += size
+        if kept.size > MAX_KEPT { kept.pages.clear(); kept.size = size }
+        let page = Page { status, headers: headers.to_vec(), body: body.to_vec(), until_ms: now.ms + keep.to_u64() }
+        kept.pages.insert(c.key.view_of().to_vec(), move page)
+    }
+}
+
+/// Writes what is waiting for a client. False when it has gone.
+fn flush(mut c: Client, sockets: http.SocketTransport, now_ms: u64) -> bool needs { std.sys.Net } {
+    while c.http.sent < c.http.tx.len() {
+        match sockets.write(c.fd, c.http.tx, c.http.sent) {
+            .Moved { n } => { c.http.sent += n; c.seen_ms = now_ms }
+            .Blocked => return true
+            _ => return false
+        }
+    }
+    c.http.sent = 0
+    if c.http.tx.cap() > MAX_AHEAD * 4 { c.http.tx = std.bytes.Bytes.new() } else { c.http.tx.clear() }
+    true
+}
+
+/// Does all that can be done for a client now, and says what to wait for next.
+fn attend(mut f: Front, slot: u64, now: http.Now) needs { std.sys.Net, std.sys.Poll } {
+    if f.clients[slot].fd < 0 { return }
+    let again = true
+    while again {
+        again = advance(mut f.clients[slot], slot, mut f.link, f.kept, now)
+        if !flush(mut f.clients[slot], f.sockets, now.ms) { drop_client(mut f, slot); return }
+        if !f.clients[slot].http.tx.is_empty() { again = false }
+    }
+    let sent = f.clients[slot].http.tx.is_empty()
+    if sent && f.clients[slot].streaming && f.clients[slot].unheard {
+        f.clients[slot].unheard = false
+        put_header(mut f.link.tx, slot, f.clients[slot].gen, MORE_PLEASE, 0, 0)
+    }
+    if sent && f.clients[slot].close && !f.clients[slot].waiting && !f.clients[slot].uploading {
+        if !f.clients[slot].leaving { drop_client(mut f, slot); return }
+        // Closing now could lose the refusal, if the client is still sending.
+        f.sockets.shutdown_write(f.clients[slot].fd)
+        f.clients[slot].seen_ms = now.ms + LINGER_MS - IDLE_MS
+    }
+    let want = std.sys.Interest.empty()
+    if !f.clients[slot].waiting || f.clients[slot].http.rx.len() < MAX_AHEAD { want = want.with(.Readable) }
+    if !sent { want = want.with(.Writable) }
+    if want != f.clients[slot].interest {
+        f.clients[slot].interest = want
+        std.sys.Poll.modify(mut f.poll, f.clients[slot].fd, std.sys.Token { raw: CLIENTS + slot }, want) ?? ()
+    }
+}
+
+fn drop_client(mut f: Front, slot: u64) needs { std.sys.Net, std.sys.Poll } {
+    if f.clients[slot].fd < 0 { return }
+    std.sys.Poll.deregister(mut f.poll, f.clients[slot].fd) ?? ()
+    f.sockets.close(f.clients[slot].fd)
+    let gen = f.clients[slot].gen
+    if f.clients[slot].streaming { put_header(mut f.link.tx, slot, gen, GONE, 0, 0) }
+    f.clients[slot] = new_client(-1, if gen == std.u32.MAX { 0 } else { gen + 1 }, 0)
+    f.free.push(slot)
+}
+
+fn accept_clients(mut f: Front, listener: std.os.Fd, now: http.Now) needs { std.sys.Net, std.sys.Poll } {
+    for _ in 0..256 {
+        let got: Result<std.os.Fd, std.sys.IoError> = try std.sys.Net.accept_nonblocking(listener)
+        let .Ok(fd) = move got else { return }
+        if f.clients.len() - f.free.len() >= MAX_CLIENTS { std.sys.Net.close(move fd) ?? (); continue }
+        let raw = std.os.into_raw(move fd)
+        let slot = if f.free.is_empty() { f.clients.len() } else { f.free.pop() ?? 0 }
+        if slot == f.clients.len() { f.clients.push(new_client(raw, 0, now.ms)) }
+        f.clients[slot].fd = raw
+        f.clients[slot].seen_ms = now.ms
+        std.sys.Poll.register(mut f.poll, raw, std.sys.Token { raw: CLIENTS + slot }, std.sys.Interest.of(.Readable)) ?? drop_client(mut f, slot)
+    }
+}
+
+fn read_client(mut f: Front, slot: u64, now: http.Now) needs { std.sys.Net, std.sys.Poll } {
+    if f.clients[slot].fd < 0 { return }
+    // Headers that arrive a byte at a time do not count, or a client could stay forever.
+    let is_new = f.clients[slot].uploading || f.clients[slot].http.rx.len() == f.clients[slot].http.at
+    match f.sockets.read(f.clients[slot].fd, mut f.clients[slot].http.rx) {
+        .Moved { .. } => {
+            if f.clients[slot].leaving { f.clients[slot].http.rx.clear(); return }
+            if is_new { f.clients[slot].seen_ms = now.ms }
+        }
+        .Blocked => ()
+        _ => drop_client(mut f, slot)
+    }
+}
+
+/// False when JavaScript has gone.
+fn read_link(mut f: Front, now: http.Now) -> bool needs { std.sys.Net } {
+    for _ in 0..16 {
+        match f.sockets.read(LINK_FD, mut f.link.rx) {
+            .Moved { .. } => ()
+            .Blocked => break
+            _ => return false
+        }
+    }
+    answers(mut f, now)
+    true
+}
+
+fn flush_link(mut f: Front) -> bool needs { std.sys.Net, std.sys.Poll } {
+    while f.link.sent < f.link.tx.len() {
+        match f.sockets.write(LINK_FD, f.link.tx, f.link.sent) {
+            .Moved { n } => f.link.sent += n
+            .Blocked => {
+                if !f.link.blocked { std.sys.Poll.modify(mut f.poll, LINK_FD, std.sys.Token { raw: LINK }, std.sys.Interest.of(.Readable).with(.Writable)) ?? () }
+                f.link.blocked = true
+                return true
+            }
+            _ => return false
+        }
+    }
+    f.link.tx.clear()
+    f.link.sent = 0
+    if f.link.blocked { std.sys.Poll.modify(mut f.poll, LINK_FD, std.sys.Token { raw: LINK }, std.sys.Interest.of(.Readable)) ?? () }
+    f.link.blocked = false
+    true
+}
+
+/// Hangs up on clients that have been silent too long, unless they are waiting for JavaScript.
+fn sweep(mut f: Front, now: http.Now) needs { std.sys.Net, std.sys.Poll } {
+    for slot in 0..f.clients.len() {
+        let is_busy = f.clients[slot].waiting && f.clients[slot].http.tx.is_empty()
+        if f.clients[slot].fd >= 0 && !is_busy && f.clients[slot].seen_ms + IDLE_MS < now.ms { drop_client(mut f, slot) }
+    }
+}
+
+fn serve(listener: std.os.Fd) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { std.sys.IoError } {
+    let fd = listener.borrow().raw_fd()
+    std.sys.Net.set_nonblocking(listener, true)?
+    let link = std.os.from_raw(LINK_FD)
+    defer { std.sys.Net.close(move link) ?? () }
+    std.sys.Net.set_nonblocking(link, true)?
+    let f = Front {
+        poll: std.sys.Poll.open()?
+        sockets: http.SocketTransport { listener: fd }
+        link: Link { rx: std.bytes.Bytes.new(), tx: std.bytes.Bytes.new() }
+        kept: Kept { pages: std.SecureMap.new<Vec<u8>, Page>()? }
+    }
+    std.sys.Poll.register(mut f.poll, fd, std.sys.Token { raw: LISTENER }, std.sys.Interest.of(.Readable))?
+    std.sys.Poll.register(mut f.poll, LINK_FD, std.sys.Token { raw: LINK }, std.sys.Interest.of(.Readable))?
+    let events: Vec<std.sys.PollEvent> = []
+    let clock = http.DateCache.new()
+    let swept: u64 = 0
+    while true {
+        let _ = std.sys.Poll.wait(mut f.poll, mut events, .Some(1_000_000_000))?
+        let now = clock.now()
+        for e in events {
+            if e.token.raw == LISTENER {
+                accept_clients(mut f, listener, now)
+            } else if e.token.raw == LINK {
+                if (e.readable || e.hangup || e.error) && !read_link(mut f, now) { return }
+            } else {
+                let slot = e.token.raw - CLIENTS
+                if e.readable || e.hangup || e.error { read_client(mut f, slot, now) }
+                f.ready.push(slot)
+            }
+        }
+        for i in 0..f.ready.len() { attend(mut f, f.ready[i], now) }
+        f.ready.clear()
+        if !flush_link(mut f) { return }
+        if now.ms > swept + 1000 { swept = now.ms; sweep(mut f, now) }
+    }
+}
+
+/// Listens on every address there is, or on the one asked for.
+fn listen(host: str, port: u16) -> std.os.Fd needs { std.sys.Net } fails { std.sys.IoError, std.Malformed } {
+    if !host.is_empty() {
+        return std.sys.Net.listen(std.sys.SocketAddr.from_ip(std.sys.IpAddr.parse(host)?, port), std.sys.ListenOptions { backlog: 1024 })?
+    }
+    try { std.sys.Net.listen(std.sys.SocketAddr.unspecified_v6(port), std.sys.ListenOptions { backlog: 1024 })? } catch {
+        // Some machines have IPv6 turned off.
+        std.sys.IoError { .. } => std.sys.Net.listen(std.sys.SocketAddr.unspecified(port), std.sys.ListenOptions { backlog: 1024 })?
+    }
+}
+
+/// Prints the port once it is listening. A negative number is an error's.
+pub fn main() {
+    provide { std.sys.Host } {
+        let host = std.sys.Env.var("HOST") ?? ""
+        let port = (std.num.parse_u64(std.sys.Env.var("PORT") ?? "") ?? 0).to_u16()
+        try {
+            let listener = listen(host, port)?
+            defer { std.sys.Net.close(move listener) ?? () }
+            std.sys.Stdio.write_out("${std.sys.Net.local_port(listener)?}\n")?
+            serve(listener)?
+        } catch {
+            std.sys.IoError { path, kind } => std.sys.Stdio.write_out("-${http.errno_of(std.sys.IoError { path, kind })}\n") ?? ()
+            std.Malformed { .. } => std.sys.Stdio.eprintln("simp-front: $host is not an IP address")
+        }
+    }
+}

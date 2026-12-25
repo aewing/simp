@@ -3,3 +3,4 @@ node_modules/
 bench/**/package-lock.json
 bench/apps/*/.astro/
 bench/apps/*/.next/
+blood/simp-front

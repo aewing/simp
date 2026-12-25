@@ -101,7 +101,7 @@ function serveBun(answer, port, host) {
   return { address: () => server.address, close: () => server.stop() };
 }
 
-function toUrl(target, host = "localhost") {
+export function toUrl(target, host = "localhost") {
   // Concatenate: new URL("//evil.example", base) would replace the host.
   const url = target.startsWith("/") && URL.parse(`http://${host}${target}`);
   return url && !url.username && !url.password ? url : null;
@@ -111,7 +111,7 @@ function toUrl(target, host = "localhost") {
  * Gzip a reply if it is text and the client accepts that. A Response made by a
  * handler is left as it is, so that a stream arrives as it is made.
  */
-async function compress(reply, accepts = "") {
+export async function compress(reply, accepts = "") {
   if (reply instanceof Response) return reply;
   const { status, body } = reply;
   const headers = [...reply.headers, ["Vary", "Accept-Encoding"]];

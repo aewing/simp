@@ -84,6 +84,9 @@ The framework is six files:
 | `export.js`        | Saves a site as static files                         |
 | `index.js`         | Starts the server                                    |
 
+[`blood/`](blood) is an experiment, which nothing else needs: a native server that
+runs the same site several times faster.
+
 Everything else is the site: `routes/`, `templates/`, `assets/`, `data/`, `lib/`,
 `layout.html` and `error.html`. Replace it with your own.
 

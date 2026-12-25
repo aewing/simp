@@ -7,11 +7,13 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import { gunzipSync } from "node:zlib";
-import { createApp, serve } from "../simp.js";
+import { createApp } from "../simp.js";
 import { logged, root, withCopy } from "./helpers.js";
 
+// blood/serve.js has to pass the same tests.
+const { serve } = await import(process.env.SERVER ?? "../serve.js");
 const app = createApp(root);
-const isBun = Boolean(process.versions.bun);
+const isBun = Boolean(process.versions.bun) && !process.env.SERVER;
 
 /** Run fn with the URL of a server for an app, and its port. */
 async function serving(app, fn) {
