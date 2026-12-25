@@ -65,7 +65,7 @@ bun export.js</code></pre>
             {{#guide.routes}}
             <tr>
               <td><code>{{ file }}</code></td>
-              <td><code>{{ serves }}</code></td>
+              <td data-label="Serves"><code>{{ serves }}</code></td>
             </tr>
             {{/guide.routes}}
           </tbody>
@@ -152,8 +152,13 @@ bun export.js</code></pre>
         Whatever a page loads is also in <code>window.route.data</code>, where
         anyone can read it, so do not return secrets. If no script needs it,
         make the page smaller by leaving it out:
-        <code>&lt;!-- @data guide /guide.json server --&gt;</code>. The endpoint
-        still answers at its own address, so this does not hide anything.
+      </p>
+      <pre
+        tabindex="0"
+      ><code class="language-html">&lt;!-- @data guide /guide.json server --&gt;</code></pre>
+      <p>
+        The endpoint still answers at its own address, so this does not hide
+        anything.
       </p>
     </section>
 

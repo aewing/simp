@@ -23,11 +23,22 @@
   --sans: system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
 
-  /* Every page shares one left edge, inside a column up to 1200px wide. */
-  --edge: max(clamp(16px, 4cqw, 48px), (100cqw - 1200px) / 2);
+  /* Every page shares one left edge, inside a column up to 1200px wide and
+     clear of a phone's camera. */
+  --edge: max(
+    clamp(16px, 4cqw, 48px),
+    (100cqw - 1200px) / 2,
+    env(safe-area-inset-left)
+  );
 
   background: var(--paper);
-  scroll-padding-top: 80px;
+  /* The header stays in view, except where it takes two rows. */
+  @media (min-width: 561px) {
+    scroll-padding-top: 80px;
+  }
+  /* Phones enlarge some text, which breaks up blocks of code. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 [data-theme="light"] {
@@ -261,34 +272,42 @@ pre {
     }
   }
 
-  /* Give the links a row of their own. */
+  /* Give the links a row of their own, and let the header scroll away. */
   @container (max-width: 560px) {
+    position: static;
     flex-wrap: wrap;
-    column-gap: 16px;
+    padding-block-start: 4px;
 
     .brand {
-      padding-block-end: 4px;
+      padding-block: 8px;
     }
     nav {
       order: 1;
       flex-basis: 100%;
+      flex-wrap: wrap;
       justify-content: space-between;
-      font-size: 15px;
+      gap: 0 8px;
+      font-size: clamp(14px, 4.2cqw, 16px);
 
       a {
-        padding: 4px 0 6px;
+        padding-block: 8px;
       }
     }
     button {
-      margin-inline-start: auto;
+      margin-inline: auto -8px;
     }
   }
 }
 
 .site-footer {
   margin-block-start: 80px;
-  padding: 24px var(--edge);
+  padding: 16px var(--edge);
   border-block-start: 1px solid var(--rule);
+
+  a {
+    display: inline-block;
+    padding-block: 8px;
+  }
 }
 
 /* Homepage */
@@ -439,9 +458,29 @@ td {
   text-align: start;
   vertical-align: baseline;
 
-  /* Break code at spaces only, and let the table scroll if it has to. */
   code {
-    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+}
+
+/* Where two columns do not fit, put the second under the first. */
+.guide table {
+  @container (max-width: 640px) {
+    thead {
+      display: none;
+    }
+    tr {
+      display: grid;
+      padding-block: 10px;
+      border-block-end: 1px solid var(--rule);
+    }
+    td {
+      padding: 0;
+      border: 0;
+    }
+    [data-label]::before {
+      content: attr(data-label) " ";
+    }
   }
 }
 
@@ -470,6 +509,8 @@ dl {
   }
 
   button {
+    flex: none;
+    align-self: stretch;
     padding: 4px 10px;
     background: none;
     color: var(--accent);
@@ -560,9 +601,8 @@ dl {
 }
 
 .demo {
-  position: sticky;
-  top: 80px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-self: start;
   align-content: start;
   gap: 16px;
@@ -588,6 +628,12 @@ dl {
   }
   button {
     justify-self: start;
+  }
+
+  /* Only beside its code. Above it, Safari would keep it in the way. */
+  @container (min-width: 960px) {
+    position: sticky;
+    top: 80px;
   }
 }
 
@@ -639,8 +685,8 @@ dl {
   }
 
   iframe {
+    align-self: stretch;
     width: 100%;
-    height: 100%;
     min-height: 220px;
     border: 1px solid var(--rule);
     border-radius: 8px;
@@ -672,6 +718,11 @@ dl {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     tab-size: 2;
+
+    /* iPhones zoom in on a field with smaller text. */
+    @media (pointer: coarse) {
+      font-size: 16px;
+    }
   }
 
   textarea {
@@ -790,6 +841,13 @@ dl {
 
 .results {
   white-space: nowrap;
+
+  /* Keep the names in view while the numbers scroll. */
+  th:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--paper);
+  }
 
   td,
   th:not(:first-child) {
