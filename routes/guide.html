@@ -1,5 +1,5 @@
 <!-- @title Guide | simp -->
-<!-- @data guide /guide.json -->
+<!-- @data guide /guide.json server -->
 
 <div class="guide">
   <nav class="contents" aria-label="Contents">
@@ -10,6 +10,7 @@
       <li><a href="guide#layout">Layout</a></li>
       <li><a href="guide#data">Data</a></li>
       <li><a href="guide#endpoints">Endpoints</a></li>
+      <li><a href="guide#caching">Caching</a></li>
       <li><a href="guide#components">Components</a></li>
       <li><a href="guide#errors">Errors</a></li>
       <li><a href="guide#export">Static export</a></li>
@@ -24,7 +25,9 @@
       <p>simp needs Node 22 or later, or Bun, and nothing else.</p>
       <figure class="source">
         <figcaption>Terminal</figcaption>
-        <pre tabindex="0"><code class="language-sh">npm run dev      # serve on port 3000, and restart when a script changes
+        <pre
+          tabindex="0"
+        ><code class="language-sh">npm run dev      # serve on port 3000, and restart when a script changes
 npm start        # serve without watching
 npm test         # run the tests
 npm run export   # save the site as static files</code></pre>
@@ -38,9 +41,9 @@ bun test
 bun export.js</code></pre>
       </figure>
       <p>
-        HTML files are read on every request, so a change shows as soon as you
-        reload. Set <code>PORT</code> and <code>HOST</code> to change where the
-        server listens.
+        A change to an HTML file shows as soon as you reload. Set
+        <code>PORT</code> and <code>HOST</code> to change where the server
+        listens.
       </p>
     </section>
 
@@ -140,14 +143,17 @@ bun export.js</code></pre>
     <section id="data">
       <h2>Data</h2>
       <p>
-        <code>@data</code> calls an endpoint directly, without a network request,
-        and passes on the page's headers and query string. If the endpoint
-        fails, the page answers with the same status. If it redirects, so does
-        the page.
+        <code>@data</code> calls an endpoint directly, without a network
+        request, and passes on the page's headers and query string. If the
+        endpoint fails, the page answers with the same status. If it redirects,
+        so does the page.
       </p>
       <p>
         Whatever a page loads is also in <code>window.route.data</code>, where
-        anyone can read it, so do not return secrets.
+        anyone can read it, so do not return secrets. If no script needs it,
+        make the page smaller by leaving it out:
+        <code>&lt;!-- @data guide /guide.json server --&gt;</code>. The endpoint
+        still answers at its own address, so this does not hide anything.
       </p>
     </section>
 
@@ -155,20 +161,57 @@ bun export.js</code></pre>
       <h2>Endpoints</h2>
       <p>
         Export a function named after each method you accept. It gets a standard
-        <a href="https://developer.mozilla.org/en-US/docs/Web/API/Request">Request</a>,
-        and the <code>slug</code> and <code>query</code>.
+        <a href="https://developer.mozilla.org/en-US/docs/Web/API/Request"
+          >Request</a
+        >, and the <code>slug</code> and <code>query</code>.
       </p>
       {{#guide.endpoint}}<!-- @template source -->{{/guide.endpoint}}
       <p>
         Return any of <code>status</code>, <code>headers</code> and
         <code>body</code>, which is sent as JSON. For anything else, return a
         standard
-        <a href="https://developer.mozilla.org/en-US/docs/Web/API/Response">Response</a>.
+        <a href="https://developer.mozilla.org/en-US/docs/Web/API/Response"
+          >Response</a
+        >.
       </p>
       {{#guide.post}}<!-- @template source -->{{/guide.post}}
       <p>
         <code>HEAD</code> is answered from <code>GET</code>. A method you do not
         export gets a 405 that lists the ones you do.
+      </p>
+      <p>
+        Everything simp sends as text is gzipped for browsers that accept it. A
+        <code>Response</code> of your own is sent as you made it, so a stream
+        arrives as it is written.
+      </p>
+    </section>
+
+    <section id="caching">
+      <h2>Caching</h2>
+      <p>
+        A page is made again for every visitor, so it is never out of date. If
+        its data is the same for everyone, you can trade a little of that for a
+        lot of speed, by saying for how many seconds an answer may be reused:
+      </p>
+      <figure class="source">
+        <figcaption>routes/articles.json.js</figcaption>
+        <pre
+          tabindex="0"
+        ><code class="language-js">export const GET = () =&gt; ({
+  body: articles,
+  headers: { "Cache-Control": "s-maxage=60" },
+});</code></pre>
+      </figure>
+      <p>
+        simp then keeps the answer in memory, along with the pages made from it,
+        for as long as all of their data allows. A page that loads no data is
+        always kept. A change to an HTML file still shows at once.
+      </p>
+      <p>
+        <strong>Never set it on an answer that depends on who is asking</strong
+        >, such as one that reads a cookie, because one visitor would be sent
+        what was meant for another. A CDN in front of your site follows the same
+        header.
       </p>
     </section>
 
@@ -229,7 +272,9 @@ bun export.js</code></pre>
       </p>
       <figure class="source">
         <figcaption>Terminal</figcaption>
-        <pre tabindex="0"><code class="language-sh">npm run export /simp/</code></pre>
+        <pre
+          tabindex="0"
+        ><code class="language-sh">npm run export /simp/</code></pre>
       </figure>
       <p>
         A page that nothing links to is left out, and a broken link stops the

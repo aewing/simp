@@ -72,11 +72,12 @@ export function GET(request, { slug }) {
 
 ## What is where
 
-The framework is five files:
+The framework is six files:
 
 | File               | Purpose                                              |
 | ------------------ | ---------------------------------------------------- |
-| `simp.js`          | Routes, endpoints, static files and the HTTP server  |
+| `simp.js`          | Routes, pages, endpoints and static files            |
+| `serve.js`         | The HTTP server, for Node and for Bun                |
 | `assets/render.js` | The template language, for the server or the browser |
 | `assets/common.js` | `$component` and `$el`, for the browser              |
 | `export.js`        | Saves a site as static files                         |

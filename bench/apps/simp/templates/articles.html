@@ -1,0 +1,10 @@
+<h1>Articles</h1>
+<p>Page view {{ home.view }}</p>
+<ul>
+  {{#home.articles}}
+  <li>
+    <a href="/article/{{ slug }}">{{ title }}</a>
+    <p>{{ summary }}</p>
+  </li>
+  {{/home.articles}}
+</ul>
