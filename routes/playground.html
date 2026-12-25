@@ -11,7 +11,13 @@
 
 <noscript><p class="page-header">The playground needs JavaScript.</p></noscript>
 
-<form id="playground" class="playground" autocomplete="off">
+<form
+  id="playground"
+  class="playground"
+  autocomplete="off"
+  autocapitalize="off"
+  autocorrect="off"
+>
   <p class="preset">
     <label for="preset">Start from</label>
     <select id="preset">
@@ -25,8 +31,7 @@
     <div class="editor">
       <pre aria-hidden="true"><code></code></pre>
       <textarea id="template" data-language="html" spellcheck="false">
-{{ playground.presets[0].template }}</textarea
-      >
+{{ playground.presets[0].template }}</textarea>
     </div>
   </div>
   <div>
@@ -34,8 +39,7 @@
     <div class="editor">
       <pre aria-hidden="true"><code></code></pre>
       <textarea id="data" data-language="json" spellcheck="false">
-{{ playground.presets[0].data }}</textarea
-      >
+{{ playground.presets[0].data }}</textarea>
     </div>
   </div>
   <div>
