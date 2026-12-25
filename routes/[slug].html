@@ -1,8 +1,12 @@
+<!-- @title %slug% | simp -->
+
 <h1>Slug Route: (%slug%)</h1>
 <p>
   Slugs are available with template replacement and in the window.route object.
 </p>
+<pre><code id="route"></code></pre>
 
 <script>
-  console.log(route);
+  document.getElementById("route").textContent =
+    `window.route = ${JSON.stringify(route, null, 2)}`;
 </script>

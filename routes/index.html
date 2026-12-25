@@ -1,44 +1,20 @@
+<!-- @title simp -->
 <!-- @template article -->
 <!-- @template button -->
-
-<script>
-  (async () => {
-    const req = await fetch("/index.json");
-    const json = await req.json();
-
-    if (json.articles) {
-      const container = document.getElementById("articles");
-      container.innerHTML = "";
-      json.articles.forEach((article) => {
-        container.appendChild(
-          $el(
-            "simp-article",
-            [
-              $el("h2", article.title, {
-                slot: "title",
-              }),
-              $el("p", article.content),
-            ],
-            { slug: article.slug }
-          )
-        );
-      });
-    }
-  })();
-</script>
+<!-- @data index /index.json -->
 
 <style>
-  section {
-    padding: 0 8px 16px 8px;
-    border-bottom: 2px solid #eee;
-    margin-bottom: 16px;
+  /* The art is black on transparent, so it needs a light backdrop. */
+  img {
+    border-radius: 8px;
+    background: white;
   }
 </style>
 
 <section>
   <h1>Static Content</h1>
   <p>Check this out!</p>
-  <img src="/assets/staffy.png" />
+  <img src="/assets/staffy.png" alt="A smiling Staffy" width="200" height="200" />
 </section>
 <section>
   <h2>Web Components</h2>
@@ -46,6 +22,37 @@
   <button>Hello, world!</button>
 </section>
 <section>
-  <h3>Dynamic Content</h3>
+  <h2>Server-Rendered Content</h2>
+  <p>Loaded with @data, so it is in the page before any script runs.</p>
+  {{#index.articles}}
+  <simp-article slug="{{ slug }}">
+    <h3 slot="title">{{ title }}</h3>
+    <p>{{ content }}</p>
+  </simp-article>
+  {{/index.articles}}
+</section>
+<section>
+  <h2>Client-Rendered Content</h2>
+  <p>The same endpoint, loaded with fetch.</p>
   <div id="articles">Loading...</div>
 </section>
+
+<script type="module">
+  const container = document.getElementById("articles");
+  try {
+    const response = await fetch("/index.json");
+    if (!response.ok) throw new Error(response.statusText);
+    const { articles } = await response.json();
+    container.replaceChildren(
+      ...articles.map(({ slug, title, content }) =>
+        $el(
+          "simp-article",
+          [$el("h3", title, { slot: "title" }), $el("p", content)],
+          { slug }
+        )
+      )
+    );
+  } catch (error) {
+    container.textContent = `Could not load articles: ${error.message}`;
+  }
+</script>
