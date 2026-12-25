@@ -209,6 +209,7 @@ textarea {
 
 pre,
 .editor,
+.source figcaption,
 .whole,
 .site-footer {
   --ink: var(--white);
@@ -223,6 +224,10 @@ pre,
 pre {
   overflow-x: auto;
   padding: 20px;
+}
+/* An orange outline shows on black, but not on the paper around it. */
+:is(pre, textarea):focus-visible {
+  outline-offset: -3px;
 }
 
 ::highlight(comment) {
@@ -731,8 +736,7 @@ dl {
     justify-content: space-between;
     min-height: 42px;
     padding: 0 6px 0 20px;
-    border-block-end: 1px solid oklch(36% 0.012 70);
-    background: var(--block);
+    border-block-end: 1px solid var(--rule);
     color: oklch(78% 0.012 80);
     font: 13px var(--mono);
     overflow-wrap: anywhere;
