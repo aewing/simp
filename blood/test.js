@@ -120,6 +120,30 @@ describe("simp-front", () => {
     }
   });
 
+  test("hangs up on a client it refused, even if it keeps sending", async () => {
+    const socket = net.connect({
+      port,
+      host: "127.0.0.1",
+      allowHalfOpen: true,
+    });
+    socket.on("error", () => {}).resume();
+    socket.write("hello\r\n\r\n");
+    const more = setInterval(() => socket.write("more"), 100);
+    const isClosed = new Promise((resolve) =>
+      socket.on("close", () => resolve(true))
+    );
+    const tooLong = setTimeout(8000, false, { ref: false });
+    const wasClosed = await Promise.race([isClosed, tooLong]);
+    clearInterval(more);
+    assert.ok(wasClosed);
+  });
+
+  test("does not take a port that does not exist", async () => {
+    for (const port of [99999, -1, "http"]) {
+      await assert.rejects(serve(app, port, "127.0.0.1"), RangeError);
+    }
+  });
+
   describe("sends a reply again", () => {
     test("for as long as it says, and no longer than a second", async () => {
       const first = await text("/kept");

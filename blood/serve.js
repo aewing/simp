@@ -26,6 +26,7 @@ const OWN = /^(connection|content-length|date|keep-alive|transfer-encoding)$/i;
 
 /** Like serve() in ../serve.js, but it needs simp-front to have been built. */
 export async function serve(app, port = 0, host = "") {
+  if (!(port >= 0 && port < 65536)) throw new RangeError(`Bad port: ${port}`);
   const answer = app.answer ?? (({ toWeb }) => app(toWeb()));
   const address = host && (await lookup(host)).address;
   const front = spawn(BINARY, {
@@ -35,14 +36,14 @@ export async function serve(app, port = 0, host = "") {
   let isOpen = true;
   const [line] = await Promise.race([
     once(front.stdout, "data"),
-    once(front, "exit"),
+    once(front, "exit").then(() => []),
   ]).catch((cause) => {
     const message = "simp-front cannot start. Is it built? See blood/README.md";
     throw new Error(message, { cause });
   });
   const listening = Number(line);
   if (!(listening > 0)) {
-    const code = listening ? getSystemErrorName(listening) : "no port";
+    const code = listening ? getSystemErrorName(listening) : "it stopped";
     throw Object.assign(new Error(`simp-front cannot listen: ${code}`), {
       code,
     });
