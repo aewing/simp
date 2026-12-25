@@ -20,6 +20,12 @@ cd simp
 npm run dev
 ```
 
+It runs on [Bun](https://bun.sh) too:
+
+```bash
+bun --watch index.js
+```
+
 Then open <http://localhost:3000>. The site you see is the one linked above,
 guide included, and its source is in this repository.
 
@@ -78,3 +84,7 @@ The framework is five files:
 
 Everything else is the site: `routes/`, `templates/`, `assets/`, `data/`, `lib/`,
 `layout.html` and `error.html`. Replace it with your own.
+
+## License
+
+[MIT](LICENSE)

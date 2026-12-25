@@ -21,13 +21,21 @@
 
     <section id="start">
       <h2>Start</h2>
-      <p>simp needs Node 22 or later, and nothing else.</p>
+      <p>simp needs Node 22 or later, or Bun, and nothing else.</p>
       <figure class="source">
         <figcaption>Terminal</figcaption>
         <pre tabindex="0"><code class="language-sh">npm run dev      # serve on port 3000, and restart when a script changes
 npm start        # serve without watching
 npm test         # run the tests
 npm run export   # save the site as static files</code></pre>
+      </figure>
+      <p>With Bun, run the files directly:</p>
+      <figure class="source">
+        <figcaption>Terminal</figcaption>
+        <pre tabindex="0"><code class="language-sh">bun --watch index.js
+bun index.js
+bun test
+bun export.js</code></pre>
       </figure>
       <p>
         HTML files are read on every request, so a change shows as soon as you

@@ -212,7 +212,7 @@ describe("endpoints", () => {
     const body = JSON.stringify({ a: 1 });
     const response = await get("/things.json", { method: "POST", body });
     assert.equal(response.status, 201);
-    assert.equal(response.headers.get("content-type"), "application/json");
+    assert.match(response.headers.get("content-type"), /^application\/json/);
     assert.deepEqual(await response.json(), { a: 1 });
   });
 
