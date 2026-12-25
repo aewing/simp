@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -20,6 +20,7 @@
     </script>
     <script src="assets/common.js"></script>
     <script type="module" src="assets/site.js"></script>
+    <link rel="modulepreload" href="assets/highlight.js" />
     <script type="speculationrules">
       {
         "prefetch": [
@@ -40,7 +41,14 @@
       </nav>
       <button id="theme" type="button" aria-label="Switch theme" hidden>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" />
+          <circle
+            cx="12"
+            cy="12"
+            r="9"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          />
           <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
         </svg>
       </button>
