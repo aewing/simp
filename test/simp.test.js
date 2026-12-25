@@ -44,8 +44,8 @@ describe("pages", () => {
 
   test("decodes and escapes slugs", async () => {
     const html = await text("/caf%C3%A9%20%3Cb%3E");
-    assert.match(html, /<p>café &#60;b&#62;<\/p>/);
-    assert.match(html, /<title>Slug café &#60;b&#62;<\/title>/);
+    assert.match(html, /<p>café &lt;b&gt;<\/p>/);
+    assert.match(html, /<title>Slug café &lt;b&gt;<\/title>/);
   });
 
   test("allows dots in slugs, but not for known file types", async () => {
@@ -60,7 +60,7 @@ describe("pages", () => {
   test("does not treat a slug as template source", async () => {
     const slug = "{{route.path}}<!-- @template inner -->%title%";
     const html = await text(`/${encodeURIComponent(slug)}`);
-    assert.match(html, /<p>{{route\.path}}&#60;!-- @template inner/);
+    assert.match(html, /<p>{{route\.path}}&lt;!-- @template inner/);
     assert.doesNotMatch(html, /<i>inner/);
   });
 
@@ -73,6 +73,13 @@ describe("pages", () => {
     assert.equal(await location("/index.html"), "/");
     assert.equal(await location("/docs/index.html?a=1"), "/docs?a=1");
     assert.equal(await location("//evil.example/x.html"), "/evil.example/x");
+  });
+
+  test("fills in the base path", async () => {
+    const based = createApp(root, { base: "/sub/" });
+    const response = await based(new Request("http://localhost/base"));
+    assert.match(await response.text(), /<main>\/sub\/ base\s*<\/main>/);
+    assert.match(await text("/base"), /<main>\/ base/);
   });
 
   test("rejects methods other than GET and HEAD", async () => {
@@ -91,6 +98,7 @@ describe("pages", () => {
     const html = await text("/article/x?q=1");
     const json = html.match(/window\.route = (.*)<\/script>/)[1];
     assert.deepEqual(JSON.parse(json), {
+      url: "article/x",
       path: "article/[slug].html",
       slug: "x",
       query: { q: "1" },
@@ -130,7 +138,7 @@ describe("rendering", () => {
   });
   test("escapes by default", () => {
     const escaped =
-      "&#60;img src=&#34;x&#34; onerror=&#39;alert(1)&#39;&#62;&#60;/script&#62;";
+      "&lt;img src=&quot;x&quot; onerror=&#39;alert(1)&#39;&gt;&lt;/script&gt;";
     assert.equal(byId("escaped"), escaped);
     assert.ok(html.includes(`<title>${escaped}</title>`));
   });
@@ -150,7 +158,7 @@ describe("rendering", () => {
   });
   test("does not re-render data", () => {
     assert.equal(byId("literal"), "{{ d.a }} %title%");
-    assert.equal(byId("dollar"), "$&#38; $1 $$");
+    assert.equal(byId("dollar"), "$&amp; $1 $$");
   });
   test("leaves scripts alone", () => {
     assert.match(html, /const untouched = "{{ d\.a }} %slug%";/);
@@ -165,10 +173,7 @@ describe("rendering", () => {
 describe("data", () => {
   test("receives the slug and the page's query", async () => {
     assert.match(await text("/article/a%20b"), /<p>a b<\/p>/);
-    assert.match(
-      await text("/search?q=%3Ci%3E"),
-      /<p>&#60;i&#62;\|&#60;i&#62;</
-    );
+    assert.match(await text("/search?q=%3Ci%3E"), /<p>&lt;i&gt;\|&lt;i&gt;</);
   });
 
   test("receives the page's headers", async () => {
@@ -360,7 +365,7 @@ test("the demo app renders", async () => {
   };
   const [status, home] = await page("/");
   assert.equal(status, 200);
-  assert.match(home, /<simp-article slug="hello-world">/);
+  assert.match(home, /<img[^>]+src="assets\/chili\.svg"/);
   assert.match((await page("/article/hello-world"))[1], /<title>Hello, world!/);
   assert.equal((await page("/article/nope"))[0], 404);
 });

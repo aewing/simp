@@ -5,6 +5,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
+import { escapeHtml, render, scriptJson } from "./assets/render.js";
 
 const MIME = {
   __proto__: null,
@@ -47,8 +48,11 @@ class HttpError extends Error {
  * Build an app from a directory containing layout.html, routes/, templates/ and
  * assets/. An app is a function from a web Request to a web Response, and it
  * never rejects: every failure becomes an error response.
+ *
+ * base is the path the site is published under. It fills in %base% and changes
+ * nothing else: requests still start at /.
  */
-export function createApp(root) {
+export function createApp(root, { base = "/" } = {}) {
   const routeDir = path.join(root, "routes");
   const templateDir = path.join(root, "templates");
 
@@ -140,6 +144,7 @@ export function createApp(root) {
   async function page(segments, request) {
     const { file, slug } = await findRoute(segments, ".html");
     const route = {
+      url: encodePath(segments),
       path: path.relative(routeDir, file).replaceAll(path.sep, "/"),
       slug,
       query: Object.fromEntries(new URL(request.url).searchParams),
@@ -170,14 +175,17 @@ export function createApp(root) {
     }
 
     // Render
-    const scopes = [{ route, ...data }];
-    const tokens = { slug: escapeHtml(route.slug ?? "") };
+    const values = { route, ...data };
+    const tokens = {
+      base: escapeHtml(base),
+      slug: escapeHtml(route.slug ?? ""),
+    };
     const title = directives.findLast(({ type }) => type === "title");
-    tokens.title = render(title?.value ?? "simp", scopes, tokens);
-    const html = render(layout.source, scopes, {
+    tokens.title = render(title?.value ?? "simp", values, tokens);
+    const html = render(layout.source, values, {
       ...tokens,
       head: `<script>window.route = ${scriptJson({ ...route, data })}</script>`,
-      body: render(body.source, scopes, tokens),
+      body: render(body.source, values, tokens),
     });
     return new Response(html, {
       status,
@@ -227,7 +235,7 @@ export function createApp(root) {
     let response;
     try {
       response = await renderPage(path.join(root, "error.html"), {
-        route: { query: {} },
+        route: { url: new URL(request.url).pathname.slice(1), query: {} },
         request,
         data: { status, message },
         status,
@@ -344,67 +352,4 @@ function dataRequest(target, route, request) {
   const url = new URL(target.replaceAll("%slug%", slug), request.url);
   url.search ||= new URL(request.url).search;
   return new Request(url, { headers: request.headers });
-}
-
-const KEY = String.raw`\s*([\w.[\]-]+)\s*`;
-const TAGS = new RegExp(
-  [
-    String.raw`<script\b[^]*?</script\s*>`,
-    String.raw`{{([#^])${KEY}}}([^]*?){{/\s*\2\s*}}`,
-    `{{{${KEY}}}}`,
-    `{{${KEY}}}`,
-    `{{[#^/]${KEY}}}`,
-    "%(slug|title|head|body)%",
-  ].join("|"),
-  "gi"
-);
-
-/**
- * Fill in a template in a single pass, so rendered values are never themselves
- * treated as template source. Scripts are left alone, because HTML escaping is
- * not safe there; they read window.route instead.
- */
-function render(source, scopes, tokens) {
-  return source.replace(
-    TAGS,
-    (match, kind, section, inner, raw, escaped, unbalanced, token) => {
-      if (section) {
-        const value = lookup(scopes, section);
-        const items = Array.isArray(value) ? value : value ? [value] : [];
-        if (kind === "^")
-          return items.length ? "" : render(inner, scopes, tokens);
-        return items
-          .map((item) => render(inner, [item, ...scopes], tokens))
-          .join("");
-      }
-      if (unbalanced) throw new Error(`Unbalanced section: ${match}`);
-      if (raw) return String(lookup(scopes, raw) ?? "");
-      if (escaped) return escapeHtml(lookup(scopes, escaped) ?? "");
-      if (token) return tokens[token] ?? match;
-      return match;
-    }
-  );
-}
-
-/** Resolve a key like "article.tags[0]" against the innermost scope with it. */
-function lookup(scopes, key) {
-  if (key === ".") return scopes[0];
-  const steps = key.split(/[.[\]]+/).filter(Boolean);
-  const has = (value, step) => value != null && Object.hasOwn(value, step);
-  return steps.reduce(
-    (value, step) => (has(value, step) ? value[step] : undefined),
-    scopes.find((scope) => has(scope, steps[0]))
-  );
-}
-
-function escapeHtml(value) {
-  return String(value).replace(
-    /[&<>"']/g,
-    (char) => `&#${char.charCodeAt(0)};`
-  );
-}
-
-/** JSON that is safe inside a script element. */
-function scriptJson(value) {
-  return JSON.stringify(value).replaceAll("<", "\\u003c");
 }

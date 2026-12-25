@@ -1,7 +1,7 @@
 {
   "name": "simp",
   "version": "0.1.0",
-  "description": "Zero dependency modern web application sandbox",
+  "description": "A zero dependency web framework small enough to read",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
+    "export": "node export.js",
     "test": "node --test"
   }
 }

@@ -1,0 +1,25 @@
+<link rel="prefetch" href="articles.json" as="fetch" />
+
+<button id="load" type="button">Load articles</button>
+<div id="loaded" aria-live="polite"></div>
+
+<script type="module">
+  const loaded = document.getElementById("loaded");
+
+  document.getElementById("load").addEventListener("click", async () => {
+    const response = await fetch("articles.json");
+    if (!response.ok) {
+      loaded.textContent = `Could not load articles (${response.status}).`;
+      return;
+    }
+    const { articles } = await response.json();
+    loaded.replaceChildren(
+      $el(
+        "ul",
+        articles.map(({ slug, title }) =>
+          $el("li", $el("a", title, { href: `article/${slug}` }))
+        )
+      )
+    );
+  });
+</script>

@@ -3,21 +3,51 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="%base%" />
     <title>%title%</title>
-    <link rel="icon" href="/assets/staffy.png" />
-    <link rel="stylesheet" href="/assets/common.css" />
-    <script src="/assets/common.js"></script>
+    <meta
+      name="description"
+      content="A zero dependency web framework small enough to read."
+    />
+    <link rel="icon" href="assets/chili.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="assets/chili.png" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script>
+      // Before the first paint, so a chosen theme does not flash.
+      try {
+        document.documentElement.dataset.theme = localStorage.theme ?? "";
+      } catch {}
+    </script>
+    <script src="assets/common.js"></script>
+    <script type="module" src="assets/site.js"></script>
+    <script type="speculationrules">
+      {
+        "prefetch": [
+          { "where": { "href_matches": "/*" }, "eagerness": "moderate" }
+        ]
+      }
+    </script>
     %head%
   </head>
   <body>
-    <nav>
-      <ul>
-        <li><strong>simp</strong></li>
-        <li><a href="/">Homepage</a></li>
-        <li><a href="/slug">Slug Route</a></li>
-        <li><a href="/article/hello-world">Hello, World</a></li>
-      </ul>
-    </nav>
-    <main>%body%</main>
+    <a class="skip" href="{{ route.url }}#main">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="./">simp</a>
+      <nav aria-label="Main">
+        <a href="guide">Guide</a>
+        <a href="examples">Examples</a>
+        <a href="playground">Playground</a>
+      </nav>
+      <button id="theme" type="button" aria-label="Switch theme" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" />
+          <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
+        </svg>
+      </button>
+    </header>
+    <main id="main">%body%</main>
+    <footer class="site-footer">
+      <a href="https://github.com/aewing/simp">Source on GitHub</a>
+    </footer>
   </body>
 </html>

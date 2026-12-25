@@ -1,0 +1,42 @@
+<template id="simp-counter-template">
+  <style>
+    :host {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    output {
+      min-width: 3ch;
+      font-size: 24px;
+      font-variant-numeric: tabular-nums;
+      text-align: end;
+    }
+    button {
+      padding: 8px 16px;
+      border: 0;
+      border-radius: 6px;
+      background: var(--accent);
+      color: var(--on-accent);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+  <output></output>
+  <button type="button"><slot>Add one</slot></button>
+</template>
+
+<script>
+  $component("simp-counter", "simp-counter-template", {
+    observedAttributes: ["count"],
+    onInit: (el) => {
+      el.shadow("button").addEventListener("click", () => {
+        const step = Number(el.getAttribute("step") ?? 1);
+        el.setAttribute("count", Number(el.getAttribute("count")) + step);
+      });
+    },
+    onChange: (el, name, oldValue, count) => {
+      el.shadow("output").value = count;
+    },
+  });
+</script>

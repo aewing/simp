@@ -1,0 +1,16 @@
+<!-- @title Hello, %slug% | simp -->
+
+<div class="prose">
+  <h1>Hello, %slug%</h1>
+  <p>
+    This page is <code>routes/hello/[slug].html</code>, and it answers for
+    everything under <code>/hello/</code>. Scripts get the details in
+    <code>window.route</code>:
+  </p>
+  <pre tabindex="0"><code id="route" class="language-json"></code></pre>
+  <p><a href="examples#slug">Back to the example</a></p>
+</div>
+
+<script>
+  document.getElementById("route").textContent = JSON.stringify(route, null, 2);
+</script>
