@@ -1,0 +1,24 @@
+---
+import { articles } from "../../../../articles.js";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Articles</title>
+  </head>
+  <body>
+    <h1>Articles</h1>
+    <ul>
+      {
+        articles.map(({ slug, title, summary }) => (
+          <li>
+            <a href={`/article/${slug}`}>{title}</a>
+            <p>{summary}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </body>
+</html>
