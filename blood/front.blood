@@ -302,7 +302,6 @@ fn attend(mut f: Front, slot: u64, now: http.Now) needs { std.sys.Net, std.sys.P
         if !f.clients[slot].leaving { drop_client(mut f, slot); return }
         // Closing now could lose the refusal, if the client is still sending.
         f.sockets.shutdown_write(f.clients[slot].fd)
-        f.clients[slot].seen_ms = now.ms + LINGER_MS - IDLE_MS
     }
     let want = std.sys.Interest.empty()
     if !f.clients[slot].waiting || f.clients[slot].http.rx.len() < MAX_AHEAD { want = want.with(.Readable) }
@@ -387,7 +386,9 @@ fn flush_link(mut f: Front) -> bool needs { std.sys.Net, std.sys.Poll } {
 fn sweep(mut f: Front, now: http.Now) needs { std.sys.Net, std.sys.Poll } {
     for slot in 0..f.clients.len() {
         let is_busy = f.clients[slot].waiting && f.clients[slot].http.tx.is_empty()
-        if f.clients[slot].fd >= 0 && !is_busy && f.clients[slot].seen_ms + IDLE_MS < now.ms { drop_client(mut f, slot) }
+        // Add, never subtract: the clock starts at zero when the machine does.
+        let until_ms = f.clients[slot].seen_ms + if f.clients[slot].leaving { LINGER_MS } else { IDLE_MS }
+        if f.clients[slot].fd >= 0 && !is_busy && until_ms < now.ms { drop_client(mut f, slot) }
     }
 }
 
