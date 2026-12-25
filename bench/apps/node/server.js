@@ -1,7 +1,7 @@
 // No framework: the same page by hand, as a ceiling for the others.
 import { createServer } from "node:http";
 import { escapeHtml as e } from "../../../assets/render.js";
-import { articles } from "../../articles.js";
+import { articles, countView } from "../../articles.js";
 
 const page = () => `<!DOCTYPE html>
 <html lang="en">
@@ -11,6 +11,7 @@ const page = () => `<!DOCTYPE html>
   </head>
   <body>
     <h1>Articles</h1>
+    <p>Page view ${countView()}</p>
     <ul>
       ${articles
         .map(

@@ -1,5 +1,5 @@
 ---
-import { articles } from "../../../../articles.js";
+import { articles, countView } from "../../../../articles.js";
 ---
 
 <!doctype html>
@@ -10,6 +10,7 @@ import { articles } from "../../../../articles.js";
   </head>
   <body>
     <h1>Articles</h1>
+    <p>Page view {countView()}</p>
     <ul>
       {
         articles.map(({ slug, title, summary }) => (

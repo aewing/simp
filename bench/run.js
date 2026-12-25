@@ -34,6 +34,16 @@ const APPS = {
 };
 const PORT = 4100;
 const URL_BASE = `http://localhost:${PORT}`;
+const TESTS = {
+  page: { url: URL_BASE },
+  json: { url: `${URL_BASE}/articles.json` },
+};
+// Two things that only simp does unasked: reuse a page, and compress one.
+const SIMP_TESTS = {
+  kept: { url: `${URL_BASE}/kept` },
+  gzip: { url: URL_BASE, headers: { "Accept-Encoding": "gzip" } },
+};
+const testsFor = (id) => ({ ...TESTS, ...(id === "simp" && SIMP_TESTS) });
 const { values: options } = parseArgs({
   options: {
     apps: { type: "string" },
@@ -51,7 +61,12 @@ const seconds = Number(options.seconds);
 const ids = (options.apps?.split(",") ?? Object.keys(APPS)).filter(
   (id) => runtime === "node" || APPS[id].bun
 );
-const quiet = { ASTRO_TELEMETRY_DISABLED: "1", NEXT_TELEMETRY_DISABLED: "1" };
+// No telemetry, and no Bun flags left over from the shell.
+const quiet = {
+  ASTRO_TELEMETRY_DISABLED: "1",
+  NEXT_TELEMETRY_DISABLED: "1",
+  BUN_OPTIONS: "",
+};
 
 const appDir = (id) => path.join(import.meta.dirname, "apps", id);
 
@@ -112,10 +127,14 @@ async function start(id) {
 async function check(id) {
   const { stop } = await start(id);
   try {
-    const html = (await (await fetch(URL_BASE)).text()).replace(
-      /<!--.*?-->/g,
-      ""
-    );
+    // React puts comments between text and values.
+    const get = async () =>
+      (await (await fetch(URL_BASE)).text()).replace(/<!--.*?-->/g, "");
+    const view = (html) => Number(html.match(/Page view (\d+)/)?.[1]);
+    const html = await get();
+    if (view(await get()) !== view(html) + 1) {
+      throw new Error(`${id} does not render every response`);
+    }
     for (const { slug, title, summary } of articles) {
       const safe = title.replace("&", "&amp;").replace("<", "&lt;");
       const link = html.includes(`href="/article/${slug}"`);
@@ -146,10 +165,11 @@ function cpuTime(pid) {
   }
 }
 
-async function load(pid, url, duration) {
+async function load(pid, { url, headers }, duration) {
   const cpu = cpuTime(pid);
   const result = await autocannon({
     url,
+    headers,
     duration,
     connections: 50,
     workers: 2,
@@ -167,7 +187,7 @@ async function load(pid, url, duration) {
 function footprint(id) {
   if (id === "node") return { packages: 0, bytes: 0 };
   if (id === "simp") {
-    const files = ["simp.js", "assets/render.js", "assets/common.js"];
+    const files = ["simp.js", "serve.js", "assets/render.js"];
     const size = (file) =>
       statSync(path.join(import.meta.dirname, "..", file)).size;
     return {
@@ -200,7 +220,10 @@ const summary = (list) => ({
 });
 
 const samples = Object.fromEntries(
-  ids.map((id) => [id, { startup: [], page: [], json: [] }])
+  ids.map((id) => {
+    const tests = Object.keys(testsFor(id)).map((test) => [test, []]);
+    return [id, { startup: [], ...Object.fromEntries(tests) }];
+  })
 );
 for (const id of ids) prepare(id);
 for (const id of ids) await check(id);
@@ -220,12 +243,9 @@ for (let round = 0; round < rounds; round++) {
     }
     if (only !== "startup") {
       const { pid, stop } = await start(id);
-      for (const [key, url] of [
-        ["page", URL_BASE],
-        ["json", `${URL_BASE}/articles.json`],
-      ]) {
-        await load(pid, url, Math.min(2, seconds));
-        samples[id][key].push(await load(pid, url, seconds));
+      for (const [key, test] of Object.entries(testsFor(id))) {
+        await load(pid, test, Math.min(2, seconds));
+        samples[id][key].push(await load(pid, test, seconds));
       }
       await stop();
     }
@@ -233,7 +253,7 @@ for (let round = 0; round < rounds; round++) {
 }
 
 const results = ids.map((id) => {
-  const { startup, page, json } = samples[id];
+  const { startup, ...tests } = samples[id];
   const rates = (list) =>
     list.length && {
       ...summary(list.map(({ rate }) => Math.round(rate))),
@@ -245,12 +265,13 @@ const results = ids.map((id) => {
     name: APPS[id].name,
     ...footprint(id),
     startup: startup.length && summary(startup.map(Math.round)),
-    page: rates(page),
-    json: rates(json),
+    ...Object.fromEntries(
+      Object.entries(tests).map(([key, list]) => [key, rates(list)])
+    ),
   };
 });
 console.table(
-  results.map(({ name, packages, bytes, startup, page, json }) => ({
+  results.map(({ name, packages, bytes, startup, page, json, ...rest }) => ({
     name,
     packages,
     KB: Math.round(bytes / 1000),
@@ -261,6 +282,8 @@ console.table(
     "json/s": json?.median,
     "json range": json && `${json.low}-${json.high}`,
     "json cpu": json?.cpu,
+    "kept/s": rest.kept?.median,
+    "gzip/s": rest.gzip?.median,
   }))
 );
 if (options.out) {

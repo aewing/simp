@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { html } from "hono/html";
-import { articles } from "../../articles.js";
+import { articles, countView } from "../../articles.js";
 
 const app = new Hono();
 app.get("/", (c) =>
@@ -13,6 +13,7 @@ app.get("/", (c) =>
         </head>
         <body>
           <h1>Articles</h1>
+          <p>Page view ${countView()}</p>
           <ul>
             ${articles.map(
               ({ slug, title, summary }) =>
