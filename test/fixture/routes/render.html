@@ -1,0 +1,13 @@
+<!-- @data d /render.json -->
+<!-- @title {{ d.html }} -->
+<p id="pair">{{ d.a }} {{ d.b }}</p>
+<p id="escaped">{{ d.html }}</p>
+<p id="raw">{{{ d.html }}}</p>
+<p id="path">{{ d.list[1].name }}</p>
+<p id="missing">[{{ d.nope.deeper }}{{ constructor }}]</p>
+<p id="each">{{#d.list}}<b>{{ name }}/{{ d.a }}</b>{{/d.list}}</p>
+<p id="scalars">{{#d.numbers}}{{ . }},{{/d.numbers}}</p>
+<p id="empty">{{#d.none}}some{{/d.none}}{{^d.none}}none{{/d.none}}</p>
+<p id="literal">{{ d.template }}</p>
+<p id="dollar">{{ d.dollar }}</p>
+<script>const untouched = "{{ d.a }} %slug%";</script>

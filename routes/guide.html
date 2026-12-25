@@ -1,0 +1,239 @@
+<!-- @title Guide | simp -->
+<!-- @data guide /guide.json -->
+
+<div class="guide">
+  <nav class="contents" aria-label="Contents">
+    <ul>
+      <li><a href="guide#start">Start</a></li>
+      <li><a href="guide#routes">Routes</a></li>
+      <li><a href="guide#pages">Pages</a></li>
+      <li><a href="guide#layout">Layout</a></li>
+      <li><a href="guide#data">Data</a></li>
+      <li><a href="guide#endpoints">Endpoints</a></li>
+      <li><a href="guide#components">Components</a></li>
+      <li><a href="guide#errors">Errors</a></li>
+      <li><a href="guide#export">Static export</a></li>
+    </ul>
+  </nav>
+
+  <div class="prose">
+    <h1>Guide</h1>
+
+    <section id="start">
+      <h2>Start</h2>
+      <p>simp needs Node 22 or later, and nothing else.</p>
+      <figure class="source">
+        <figcaption>Terminal</figcaption>
+        <pre tabindex="0"><code class="language-sh">npm run dev      # serve on port 3000, and restart when a script changes
+npm start        # serve without watching
+npm test         # run the tests
+npm run export   # save the site as static files</code></pre>
+      </figure>
+      <p>
+        HTML files are read on every request, so a change shows as soon as you
+        reload. Set <code>PORT</code> and <code>HOST</code> to change where the
+        server listens.
+      </p>
+    </section>
+
+    <section id="routes">
+      <h2>Routes</h2>
+      <p>
+        The files in <code>routes/</code> are the site. Pages end in
+        <code>.html</code>, and endpoints end in <code>.json.js</code>.
+      </p>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">File</th>
+              <th scope="col">Serves</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#guide.routes}}
+            <tr>
+              <td><code>{{ file }}</code></td>
+              <td><code>{{ serves }}</code></td>
+            </tr>
+            {{/guide.routes}}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        A file with the exact name wins. Otherwise the nearest
+        <code>[slug]</code> file matches, looking in the same folder first and
+        then in each folder above it. It takes the whole rest of the address, so
+        <code>routes/article/[slug].html</code> also serves
+        <code>/article/a/b</code>.
+      </p>
+      <p>
+        Only <code>assets/</code> and <code>templates/</code> are public as
+        files. Everything else has to go through a route.
+      </p>
+    </section>
+
+    <section id="pages">
+      <h2>Pages</h2>
+      <p>
+        A page is HTML with a few additions. This one makes every
+        <a href="article/hello-world">article</a> on this site:
+      </p>
+      {{#guide.page}}<!-- @template source -->{{/guide.page}}
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Syntax</th>
+              <th scope="col">What it does</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#guide.syntax}}
+            <tr>
+              <td><code class="language-html">{{ code }}</code></td>
+              <td>{{ meaning }}</td>
+            </tr>
+            {{/guide.syntax}}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Nothing is filled in inside a <code>&lt;script&gt;</code>, because
+        escaping for HTML does not make a value safe there. Scripts read
+        <code>window.route</code>, which holds <code>url</code>,
+        <code>path</code>, <code>slug</code>, <code>query</code> and
+        <code>data</code>. Pages can use the first four too, as
+        <code>&#123;{ route.query.q }}</code> and so on.
+      </p>
+      <p>
+        <a href="playground">Try the syntax in the playground.</a>
+      </p>
+    </section>
+
+    <section id="layout">
+      <h2>Layout</h2>
+      <p>
+        <code>layout.html</code> goes around every page. It can use the same
+        syntax as a page, and four more tokens: <code>&#37;title%</code>,
+        <code>&#37;head%</code>, <code>&#37;body%</code> and
+        <code>&#37;base%</code>.
+      </p>
+      {{#guide.layout}}<!-- @template source -->{{/guide.layout}}
+      <p>
+        <code>&#37;base%</code> is the path the site is published under. With a
+        <code>&lt;base&gt;</code> tag, write links without a leading slash, like
+        <code>guide</code>, and they work both on your own server and in a
+        subfolder. Links to a place on the same page then need the page's name,
+        like <code>guide#layout</code>.
+      </p>
+    </section>
+
+    <section id="data">
+      <h2>Data</h2>
+      <p>
+        <code>@data</code> calls an endpoint directly, without a network request,
+        and passes on the page's headers and query string. If the endpoint
+        fails, the page answers with the same status. If it redirects, so does
+        the page.
+      </p>
+      <p>
+        Whatever a page loads is also in <code>window.route.data</code>, where
+        anyone can read it, so do not return secrets.
+      </p>
+    </section>
+
+    <section id="endpoints">
+      <h2>Endpoints</h2>
+      <p>
+        Export a function named after each method you accept. It gets a standard
+        <a href="https://developer.mozilla.org/en-US/docs/Web/API/Request">Request</a>,
+        and the <code>slug</code> and <code>query</code>.
+      </p>
+      {{#guide.endpoint}}<!-- @template source -->{{/guide.endpoint}}
+      <p>
+        Return any of <code>status</code>, <code>headers</code> and
+        <code>body</code>, which is sent as JSON. For anything else, return a
+        standard
+        <a href="https://developer.mozilla.org/en-US/docs/Web/API/Response">Response</a>.
+      </p>
+      {{#guide.post}}<!-- @template source -->{{/guide.post}}
+      <p>
+        <code>HEAD</code> is answered from <code>GET</code>. A method you do not
+        export gets a 405 that lists the ones you do.
+      </p>
+    </section>
+
+    <section id="components">
+      <h2>Components</h2>
+      <p>
+        <code>assets/common.js</code> adds two functions.
+        <code>$component</code> defines a custom element from a
+        <code>&lt;template&gt;</code>:
+      </p>
+      {{#guide.component}}<!-- @template source -->{{/guide.component}}
+      <dl>
+        <div>
+          <dt><code>onInit(el)</code></dt>
+          <dd>Runs once, when the element is created</dd>
+        </div>
+        <div>
+          <dt><code>onMount(el)</code></dt>
+          <dd>Runs each time it is added to the page</dd>
+        </div>
+        <div>
+          <dt><code>onChange(el, name, oldValue, newValue)</code></dt>
+          <dd>
+            Runs when an attribute in <code>observedAttributes</code> is set
+          </dd>
+        </div>
+        <div>
+          <dt><code>onDestroy(el)</code></dt>
+          <dd>Runs each time it is removed</dd>
+        </div>
+      </dl>
+      <p>
+        <code>$el(tag, children, attributes)</code> creates an ordinary element.
+        Children are nodes or strings, and a string is always text.
+      </p>
+    </section>
+
+    <section id="errors">
+      <h2>Errors</h2>
+      <p>
+        <code>error.html</code> is the page for every error, and gets
+        <code>&#123;{ status }}</code> and <code>&#123;{ message }}</code>.
+        Endpoints answer with JSON instead. Details of a crash go to the log and
+        never to the visitor.
+      </p>
+      <p>
+        Mistakes are errors too. A missing template or a section that is never
+        closed stops the page and says so in the log.
+      </p>
+    </section>
+
+    <section id="export">
+      <h2>Static export</h2>
+      <p>
+        <code>npm run export</code> follows every link from the homepage and
+        saves what it finds to <code>dist/</code>, ready for any static host. If
+        the site will live in a subfolder, add its path:
+      </p>
+      <figure class="source">
+        <figcaption>Terminal</figcaption>
+        <pre tabindex="0"><code class="language-sh">npm run export /simp/</code></pre>
+      </figure>
+      <p>
+        A page that nothing links to is left out, and a broken link stops the
+        export. For a file that only a script asks for, add a
+        <code>&lt;link rel="prefetch"&gt;</code>, which also makes it load
+        sooner.
+      </p>
+      <p>
+        <code>.github/workflows/pages.yml</code> publishes the export to GitHub
+        Pages on every push to <code>main</code>. In the repository's Pages
+        settings, choose GitHub Actions as the source.
+      </p>
+    </section>
+  </div>
+</div>

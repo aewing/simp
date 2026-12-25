@@ -1,0 +1,52 @@
+<!-- @title Playground | simp -->
+<!-- @data playground /playground.json -->
+
+<header class="page-header">
+  <h1>Playground</h1>
+  <p>
+    This runs the same <code>assets/render.js</code> as the server, here in your
+    browser.
+  </p>
+</header>
+
+<noscript><p class="page-header">The playground needs JavaScript.</p></noscript>
+
+<form id="playground" class="playground" autocomplete="off">
+  <p class="preset">
+    <label for="preset">Start from</label>
+    <select id="preset">
+      {{#playground.presets}}
+      <option>{{ name }}</option>
+      {{/playground.presets}}
+    </select>
+  </p>
+  <div>
+    <label for="template">Template</label>
+    <div class="editor">
+      <pre aria-hidden="true"><code></code></pre>
+      <textarea id="template" data-language="html" spellcheck="false">
+{{ playground.presets[0].template }}</textarea
+      >
+    </div>
+  </div>
+  <div>
+    <label for="data">Data, as JSON</label>
+    <div class="editor">
+      <pre aria-hidden="true"><code></code></pre>
+      <textarea id="data" data-language="json" spellcheck="false">
+{{ playground.presets[0].data }}</textarea
+      >
+    </div>
+  </div>
+  <div>
+    <h2>Page</h2>
+    <iframe id="preview" title="Rendered page" sandbox></iframe>
+  </div>
+  <div>
+    <h2>HTML</h2>
+    <pre tabindex="0"><code id="html"></code></pre>
+  </div>
+  <output id="problem" for="template data" role="alert"></output>
+</form>
+
+<script type="module" src="assets/playground.js"></script>

@@ -1,0 +1,33 @@
+<!-- @data search /features.json -->
+
+<search>
+  <form action="examples#search">
+    <label for="q">Filter this site's browser features</label>
+    <input id="q" name="q" type="search" value="{{ route.query.q }}" />
+    <button>Filter</button>
+  </form>
+</search>
+<dl id="features">
+  {{#search.features}}
+  <div {{#hidden}}hidden{{/hidden}}>
+    <dt>{{ name }}</dt>
+    <dd>{{ use }}</dd>
+  </div>
+  {{/search.features}}
+</dl>
+
+<script type="module">
+  // The form works without this. With it, the list filters as you type.
+  const input = document.getElementById("q");
+  const items = document.querySelectorAll("#features > div");
+
+  function filter() {
+    const q = input.value.toLowerCase();
+    for (const item of items) {
+      item.hidden = !item.textContent.toLowerCase().includes(q);
+    }
+  }
+  input.value ||= new URLSearchParams(location.search).get("q") ?? "";
+  input.addEventListener("input", filter);
+  filter();
+</script>

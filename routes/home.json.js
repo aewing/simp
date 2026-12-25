@@ -1,0 +1,14 @@
+import { source, sources } from "../lib/source.js";
+
+export async function GET() {
+  const server = await sources("simp.js", "assets/render.js");
+  return {
+    body: {
+      lines: server
+        .map(({ code }) => code.split("\n").length)
+        .reduce((total, lines) => total + lines),
+      page: await source("routes/article/[slug].html"),
+      endpoint: await source("routes/article/[slug].json.js"),
+    },
+  };
+}

@@ -1,0 +1,12 @@
+<!-- @data list /articles.json -->
+
+<ul class="articles">
+  {{#list.articles}}
+  <li>
+    <a href="article/{{ slug }}" style="view-transition-name: {{ slug }}">
+      {{ title }}
+    </a>
+    <p>{{ summary }}</p>
+  </li>
+  {{/list.articles}}
+</ul>

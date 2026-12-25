@@ -1,48 +1,52 @@
-window.$el = function (tag = "div", append = [], attr = {}) {
-  const el = window.document.createElement(tag);
-  Object.entries(attr).forEach(([key, val]) => el.setAttribute(key, val));
-  if (Array.isArray(append)) {
-    append.forEach((child) => el.appendChild(child));
-  } else if (append instanceof Node) {
-    el.appendChild(append);
-  } else {
-    el.innerHTML = append;
+/**
+ * Create an element. Children are nodes or strings, and strings become text,
+ * never markup.
+ */
+window.$el = (tag = "div", children = [], attributes = {}) => {
+  const el = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    el.setAttribute(name, value);
   }
+  el.append(...[children].flat().filter((child) => child != null));
   return el;
 };
 
-window.$component = function (tag, templateId, events = {}) {
+/**
+ * Define a custom element from a <template>. Defining a tag twice is a no-op, so
+ * templates can be included wherever they are needed.
+ */
+window.$component = (
+  tag,
+  templateId,
+  { observedAttributes = [], onInit, onMount, onChange, onDestroy } = {}
+) => {
+  if (customElements.get(tag)) return;
   const template = document.getElementById(templateId);
-  if (!template) {
-    console.log(template, templateId);
-    throw new Error(`Template not found: #${templateId}`);
-  }
+  if (!template) throw new Error(`Template not found: #${templateId}`);
+
   customElements.define(
     tag,
     class extends HTMLElement {
+      static observedAttributes = observedAttributes;
+
       constructor() {
         super();
-        const shadowRoot = this.attachShadow({ mode: "open" }).appendChild(
-          template.content.cloneNode(true)
+        this.attachShadow({ mode: "open" }).append(
+          document.importNode(template.content, true)
         );
-        events.onInit && events.onInit(this);
+        onInit?.(this);
       }
 
       connectedCallback() {
-        events.onMount && events.onMount(this);
-        events.onChange && events.onChange(this, name, oldValue);
-      }
-
-      static get observedAttributes() {
-        return events.observedAttributes || [];
+        onMount?.(this);
       }
 
       attributeChangedCallback(name, oldValue, newValue) {
-        return events.onChange && events.onChange(this, name, oldValue);
+        onChange?.(this, name, oldValue, newValue);
       }
 
       disconnectedCallback() {
-        return events.onDestroy && events.onDestroy(this);
+        onDestroy?.(this);
       }
 
       shadow(selector) {

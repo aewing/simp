@@ -1,0 +1,23 @@
+<form id="greet">
+  <label for="name">Your name</label>
+  <input id="name" name="name" autocomplete="given-name" />
+  <button>Greet me</button>
+</form>
+<output id="greeting" for="name"></output>
+
+<script type="module">
+  const form = document.getElementById("greet");
+  const greeting = document.getElementById("greeting");
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const response = await fetch("greet.json", {
+      method: "POST",
+      body: JSON.stringify(Object.fromEntries(new FormData(form))),
+    });
+    const result = await response.json().catch(() => ({
+      error: "There is no server here. Run simp on your computer to try this.",
+    }));
+    greeting.value = result.greeting ?? result.error;
+  });
+</script>

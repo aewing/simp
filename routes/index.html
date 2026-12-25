@@ -1,51 +1,62 @@
-<!-- @template article -->
-<!-- @template button -->
+<!-- @title simp, a web framework small enough to read -->
+<!-- @data home /home.json -->
 
-<script>
-  (async () => {
-    const req = await fetch("/index.json");
-    const json = await req.json();
-
-    if (json.articles) {
-      const container = document.getElementById("articles");
-      container.innerHTML = "";
-      json.articles.forEach((article) => {
-        container.appendChild(
-          $el(
-            "simp-article",
-            [
-              $el("h2", article.title, {
-                slot: "title",
-              }),
-              $el("p", article.content),
-            ],
-            { slug: article.slug }
-          )
-        );
-      });
-    }
-  })();
-</script>
-
-<style>
-  section {
-    padding: 0 8px 16px 8px;
-    border-bottom: 2px solid #eee;
-    margin-bottom: 16px;
-  }
-</style>
-
-<section>
-  <h1>Static Content</h1>
-  <p>Check this out!</p>
-  <img src="/assets/staffy.png" />
+<section class="hero">
+  <div>
+    <h1>A web framework small enough to read</h1>
+    <p>
+      simp turns a folder of HTML into a website, with server rendering, JSON
+      endpoints and web components. The server is {{ home.lines }} lines of
+      JavaScript, and it has no dependencies and no build step.
+    </p>
+    <p class="actions">
+      <a class="button" href="guide">Read the guide</a>
+      <a href="examples">See the examples</a>
+    </p>
+  </div>
+  <figure>
+    <img
+      src="assets/chili.svg"
+      alt="Chili, a black and white Staffy, smiling with his tongue out"
+      width="400"
+      height="400"
+    />
+    <figcaption>Chili</figcaption>
+  </figure>
 </section>
-<section>
-  <h2>Web Components</h2>
-  <simp-button color="orange">Hello, world!</simp-button>
-  <button>Hello, world!</button>
+
+<section class="band">
+  <h2>Start it</h2>
+  <p>With Node 22 or later, there is nothing to install.</p>
+  <figure class="source">
+    <figcaption>Terminal</figcaption>
+    <pre tabindex="0"><code class="language-sh">git clone https://github.com/aewing/simp
+cd simp
+npm run dev</code></pre>
+  </figure>
 </section>
-<section>
-  <h3>Dynamic Content</h3>
-  <div id="articles">Loading...</div>
+
+<section class="band">
+  <h2>Two files make a page</h2>
+  <p>
+    An HTML file says what the page looks like, and a script beside it supplies
+    the data. These two are running on this site:
+    <a href="article/hello-world">open the page they make</a>.
+  </p>
+  <div class="pair">
+    {{#home.page}}
+    <!-- @template source -->
+    {{/home.page}} {{#home.endpoint}}
+    <!-- @template source -->
+    {{/home.endpoint}}
+  </div>
+</section>
+
+<section class="band">
+  <h2>Try it here</h2>
+  <p>
+    The template language runs in the browser as well as on the server, so you
+    can <a href="playground">write a template in the playground</a> before you
+    download anything.
+  </p>
 </section>

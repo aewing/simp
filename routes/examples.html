@@ -1,0 +1,94 @@
+<!-- @title Examples | simp -->
+<!-- @data examples /examples.json -->
+
+<header class="page-header">
+  <h1>Examples</h1>
+  <p>
+    Each one is running on this page, next to the files that make it. The code is
+    read from those files, so it is always what is really running.
+  </p>
+</header>
+
+<section id="list" class="example">
+  <header>
+    <h2>Render a list</h2>
+    <p>
+      <code>@data</code> loads an endpoint before the page is sent, and a section
+      repeats for each item. It works with JavaScript turned off.
+    </p>
+  </header>
+  <div class="demo"><!-- @template demos/list --></div>
+  <div class="files">
+    {{#examples.list}}<!-- @template source -->{{/examples.list}}
+  </div>
+</section>
+
+<section id="slug" class="example">
+  <header>
+    <h2>Match any address</h2>
+    <p>
+      A file named <code>[slug]</code> answers for everything in its folder that
+      has no file of its own.
+    </p>
+  </header>
+  <div class="demo"><!-- @template demos/slug --></div>
+  <div class="files">
+    {{#examples.slug}}<!-- @template source -->{{/examples.slug}}
+  </div>
+</section>
+
+<section id="search" class="example">
+  <header>
+    <h2>Enhance a form</h2>
+    <p>
+      The endpoint gets the page's query string, so the server can filter the
+      list. A few lines of script then make it instant.
+    </p>
+  </header>
+  <div class="demo"><!-- @template demos/search --></div>
+  <div class="files">
+    {{#examples.search}}<!-- @template source -->{{/examples.search}}
+  </div>
+</section>
+
+<section id="component" class="example">
+  <header>
+    <h2>Build a component</h2>
+    <p>
+      <code>$component</code> makes a custom element from a template. Its styles
+      stay inside it, and its attributes are its state.
+    </p>
+  </header>
+  <div class="demo"><!-- @template demos/component --></div>
+  <div class="files">
+    {{#examples.component}}<!-- @template source -->{{/examples.component}}
+  </div>
+</section>
+
+<section id="client" class="example">
+  <header>
+    <h2>Fetch in the browser</h2>
+    <p>
+      The endpoint behind the first example also answers the browser.
+      <code>$el</code> builds elements, and treats strings as text.
+    </p>
+  </header>
+  <div class="demo"><!-- @template demos/client --></div>
+  <div class="files">
+    {{#examples.client}}<!-- @template source -->{{/examples.client}}
+  </div>
+</section>
+
+<section id="endpoint" class="example">
+  <header>
+    <h2>Accept a post</h2>
+    <p>
+      Export a function named after the method. It gets a standard
+      <code>Request</code> and returns a status and a body.
+    </p>
+  </header>
+  <div class="demo"><!-- @template demos/endpoint --></div>
+  <div class="files">
+    {{#examples.endpoint}}<!-- @template source -->{{/examples.endpoint}}
+  </div>
+</section>

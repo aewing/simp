@@ -1,10 +1,8 @@
-exports.get = function (req, res) {
-  return {
-    status: 200,
-    body: {
-      title: "Hello, world!",
-      content: "This is an article",
-      slug: "hello-world",
-    },
-  };
-};
+import { articles } from "../../data/articles.js";
+
+export function GET(request, { slug }) {
+  const article = articles.find((article) => article.slug === slug);
+  return article
+    ? { body: article }
+    : { status: 404, body: { error: "Not Found" } };
+}
