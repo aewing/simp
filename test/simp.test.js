@@ -1,26 +1,15 @@
 import assert from "node:assert/strict";
-import http from "node:http";
-import net from "node:net";
+import { cp, rm, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { after, before, describe, mock, test } from "node:test";
+import { before, describe, test } from "node:test";
 import { setTimeout } from "node:timers/promises";
-import { createApp, serve } from "../simp.js";
+import { parse, render } from "../assets/render.js";
+import { createApp } from "../simp.js";
+import { logged, root, withCopy } from "./helpers.js";
 
-const root = path.join(import.meta.dirname, "fixture");
 const app = createApp(root);
 const get = (url, init) => app(new Request(`http://localhost${url}`, init));
 const text = async (url, init) => (await get(url, init)).text();
-
-/** Run fn with console.error captured, returning what was logged. */
-async function logged(fn) {
-  const error = mock.method(console, "error", () => {});
-  try {
-    await fn();
-    return error.mock.calls.map((call) => call.arguments.join(" ")).join("\n");
-  } finally {
-    error.mock.restore();
-  }
-}
 
 describe("pages", () => {
   test("serves an exact route inside the layout", async () => {
@@ -51,6 +40,17 @@ describe("pages", () => {
   test("allows dots in slugs, but not for known file types", async () => {
     assert.match(await text("/v1.2"), /<p>v1\.2<\/p>/);
     assert.equal((await get("/favicon.ico")).status, 404);
+  });
+
+  test("takes any length of path, quickly", async () => {
+    const name = "x".repeat(300); // Longer than a file name can be
+    assert.match(await text(`/article/${name}`), new RegExp(`<p>${name}</p>`));
+
+    for (const part of ["/a", "/docs%2F..", "/..%2F.."]) {
+      const start = performance.now();
+      assert.equal((await get(part.repeat(14000 / part.length))).status, 200);
+      assert.ok(performance.now() - start < 500, part);
+    }
   });
 
   test("does not serve the [slug] file itself unfilled", async () => {
@@ -128,6 +128,43 @@ describe("templates", () => {
   }
 });
 
+describe("edits", () => {
+  test("show on the next request, wherever they are", () =>
+    withCopy(async (dir) => {
+      const edited = createApp(dir);
+      const load = async () =>
+        (await edited(new Request("http://localhost/edited"))).text();
+      const edit = (file, html) => writeFile(path.join(dir, file), html);
+
+      assert.match(await load(), /<p>edited<\/p>/);
+      await edit("templates/part.html", "part 1");
+      await edit("routes/edited.html", "page 1 <!-- @template part -->");
+      assert.match(await load(), /<main>page 1 part 1<\/main>/);
+      await edit("templates/part.html", "part 2");
+      assert.match(await load(), /<main>page 1 part 2<\/main>/);
+      await edit("layout.html", "<body>%body%</body>");
+      assert.match(await load(), /<body>page 1 part 2<\/body>/);
+      await edit("routes/edited.html", "{{#a}}");
+      await logged(async () => assert.match(await load(), /500/));
+      await edit("routes/edited.html", "fixed");
+      assert.match(await load(), /fixed/);
+      await rm(path.join(dir, "routes/edited.html"));
+      assert.match(await load(), /<p>edited<\/p>/);
+    }));
+
+  test("show even if the size and date stay the same", () =>
+    withCopy(async (dir) => {
+      const edited = createApp(dir);
+      const file = path.join(dir, "routes/index.html");
+      for (const html of ["one", "two"]) {
+        await writeFile(file, html);
+        await utimes(file, 1, 1);
+        const response = await edited(new Request("http://localhost/"));
+        assert.match(await response.text(), new RegExp(html));
+      }
+    }));
+});
+
 describe("rendering", () => {
   let html;
   const byId = (id) => html.match(new RegExp(`<p id="${id}">([^]*?)</p>`))[1];
@@ -170,7 +207,34 @@ describe("rendering", () => {
   });
 });
 
+test("a parsed template renders like its source, and nests", () => {
+  const source = "{{#a}}<{{#a}}{{ . }}{{/a}}>{{/a}}{{^b}}{{ c.d }}%slug%{{/b}}";
+  const data = { a: [{ a: [1, 2] }, { a: 3 }], c: { d: "&" } };
+  const tokens = { slug: "s" };
+  assert.equal(render(source, data, tokens), "<12><3>&amp;s");
+  assert.equal(render(parse(source), data, tokens), "<12><3>&amp;s");
+  assert.throws(() => parse("{{#a}}{{#b}}{{/a}}{{/b}}"), /Unbalanced section/);
+  assert.throws(() => parse("{{/a}}"), /Unbalanced section: {{\/a}}/);
+});
+
 describe("data", () => {
+  test("is what JSON makes of it", async () => {
+    const html = await text("/json?q=outer");
+    assert.match(html, /<p>1970-01-01T00:00:00\.000Z\|outer\|\|<\/p>/);
+    assert.match(html, /"d":{"date":"1970.*"point":{"x":1},"nan":null}/);
+  });
+
+  test("may come from a web Response", async () => {
+    assert.match(await text("/response"), /<p>&lt;b&gt;<\/p>/);
+  });
+
+  test("marked server stays out of window.route", async () => {
+    const html = await text("/server-data?q=1");
+    const json = html.match(/window\.route = (.*)<\/script>/)[1];
+    assert.deepEqual(JSON.parse(json).data, { search: { q: "1" } });
+    assert.match(html, /<p>hidden<\/p>/);
+  });
+
   test("receives the slug and the page's query", async () => {
     assert.match(await text("/article/a%20b"), /<p>a b<\/p>/);
     assert.match(await text("/search?q=%3Ci%3E"), /<p>&lt;i&gt;\|&lt;i&gt;</);
@@ -228,6 +292,23 @@ describe("endpoints", () => {
     assert.equal(response.body, null);
   });
 
+  test("fail on a reply that cannot be sent", async () => {
+    const log = await logged(async () => {
+      for (const reply of ["status=99", "header=a%0Ab"]) {
+        assert.equal((await get(`/reply.json?${reply}`)).status, 500);
+      }
+      const init = { method: "PUT" };
+      assert.equal((await get("/reply.json", init)).status, 500);
+    });
+    assert.match(log, /GET \/reply\.json returned 99/);
+    assert.match(log, /PUT \/reply\.json returned 0/);
+  });
+
+  test("may set a content type", async () => {
+    const response = await get("/reply.json?content-type=a/b");
+    assert.equal(response.headers.get("content-type"), "a/b");
+  });
+
   test("report 404 and 405 as JSON", async () => {
     const missing = await get("/nope.json");
     assert.equal(missing.status, 404);
@@ -265,6 +346,35 @@ describe("static files", () => {
     assert.equal((await get("/assets/style.css", { headers })).status, 304);
   });
 
+  test("send the part a Range asks for", async () => {
+    const range = async (Range, init) => {
+      const headers = { Range, ...init?.headers };
+      const response = await get("/assets/style.css", { ...init, headers });
+      const sent = await response.text();
+      return [response.status, response.headers.get("content-range"), sent];
+    };
+    const whole = [200, null, "body { color: red; }\n"];
+    const all = [206, "bytes 0-20/21", whole[2]];
+
+    assert.deepEqual(await range("bytes=0-3"), [206, "bytes 0-3/21", "body"]);
+    assert.deepEqual(await range("bytes=-2"), [206, "bytes 19-20/21", "}\n"]);
+    for (const past of ["bytes=0-", "bytes=0-99", "bytes=-99"]) {
+      assert.deepEqual(await range(past), all, past);
+    }
+    for (const none of ["bytes=21-", "bytes=-0", "bytes=3-1"]) {
+      assert.deepEqual((await range(none)).slice(0, 2), [416, "bytes */21"]);
+    }
+    // More than one range, another unit, or nonsense: the whole file will do.
+    for (const other of ["bytes=0-1,3-4", "lines=0-1", "bytes=-", "x"]) {
+      assert.deepEqual(await range(other), whole, other);
+    }
+    // The file may have changed since the client saw part of it.
+    const headers = { "If-Range": '"old"' };
+    assert.deepEqual(await range("bytes=0-3", { headers }), whole);
+    const head = await range("bytes=0-3", { method: "HEAD" });
+    assert.deepEqual(head, [200, null, ""]);
+  });
+
   for (const url of [
     "/assets",
     "/assets/",
@@ -285,75 +395,69 @@ describe("static files", () => {
   });
 });
 
-describe("server", () => {
-  let server, port;
-  before(async () => {
-    server = await serve(app, 0, "127.0.0.1");
-    ({ port } = server.address());
-  });
-  after(() => server.close());
-
-  /** Send raw bytes, so nothing normalises the URL on the way. */
-  async function raw(message) {
-    const socket = net.connect(port, "127.0.0.1");
-    // Not end(): Node drops the response if the client half-closes first.
-    socket.write(message);
-    let response = "";
-    for await (const chunk of socket) response += chunk;
-    return response;
-  }
-  const rawGet = (target) =>
-    raw(`GET ${target} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`);
-
-  test("round-trips a request body", async () => {
-    const response = await fetch(`http://127.0.0.1:${port}/things.json`, {
-      method: "POST",
-      body: '{"a":1}',
-    });
-    assert.deepEqual(await response.json(), { a: 1 });
-  });
-
-  test("sends every Set-Cookie header", async () => {
-    const response = await fetch(`http://127.0.0.1:${port}/cookies.json`);
-    assert.deepEqual(response.headers.getSetCookie(), ["a=1", "b=2"]);
-  });
-
-  test("does not serve files outside public directories", async () => {
-    for (const [target, status] of [
-      ["/assets/../simp.js", 404],
-      ["/assets/../../simp.test.js", 404],
-      ["/assets/%2e%2e/%2e%2e/simp.test.js", 404],
-      ["/assets/..%2f..%2fsimp.test.js", 404],
-      ["/assets/../layout.html", 308],
-    ]) {
-      const response = await rawGet(target);
-      assert.ok(response.startsWith(`HTTP/1.1 ${status}`), target + response);
-      assert.doesNotMatch(response, /%body%|node:assert/);
+describe("replies that say s-maxage", () => {
+  test("are sent again until they are too old", async () => {
+    for (const url of ["/kept.json?q=a", "/kept?q=a", "/kept.json?web=1"]) {
+      const first = await text(url);
+      assert.equal(await text(url), first, url);
+      await setTimeout(1100);
+      assert.notEqual(await text(url), first, url);
     }
+    assert.match(await text("/kept?q=b"), /<p>b \d+<\/p>/);
   });
 
-  test("survives malformed and abandoned requests", async () => {
-    assert.match(await rawGet("http://evil.example/"), /^HTTP\/1\.1 400/);
-    assert.match(await rawGet("//evil.example/x"), /^HTTP\/1\.1 200/);
-    assert.match(
-      await raw("GET / HTTP/1.1\r\nHost: a b\r\nConnection: close\r\n\r\n"),
-      /^HTTP\/1\.1 400/
-    );
-    const request = http.request({
-      port,
-      host: "127.0.0.1",
-      method: "POST",
-      path: "/things.json",
-      headers: { "Content-Length": 100 },
-    });
-    request.on("error", () => {});
-    request.write("{");
-    await logged(async () => {
-      await setTimeout(50);
-      request.destroy();
-      await setTimeout(50);
-    });
-    assert.match(await rawGet("/"), /^HTTP\/1\.1 200/);
+  test("do not make a page older than its data may be", async () => {
+    const data = await text("/kept.json?q=age");
+    await setTimeout(600);
+    const page = await text("/kept?q=age");
+    assert.match(page, new RegExp(`<p>age ${JSON.parse(data).count}</p>`));
+    await setTimeout(600);
+    assert.notEqual(await text("/kept?q=age"), page);
+  });
+
+  test("are not kept if they may differ between visitors", async () => {
+    for (const as of ["plain", "private", "cookie", "vary"]) {
+      const url = `/kept.json?as=${as}`;
+      assert.notEqual(await text(url), await text(url), as);
+    }
+    // One piece of data that is not marked keeps the whole page out.
+    assert.notEqual(await text("/kept-mixed"), await text("/kept-mixed"));
+    const init = { method: "POST" };
+    const post = await text("/kept.json", init);
+    assert.notEqual(await text("/kept.json", init), post);
+  });
+
+  test("still show an edit at once", () =>
+    withCopy(async (dir) => {
+      const edited = createApp(dir);
+      const load = async (url) =>
+        (await edited(new Request(`http://localhost${url}`))).text();
+      const count = (html) => html.match(/ (\d+)</)[1];
+
+      const before = await load("/kept");
+      const html = "<!-- @data kept /kept.json --> {{ kept.count }}<";
+      await writeFile(path.join(dir, "routes/kept.html"), html);
+      const after = await load("/kept");
+      assert.notEqual(after, before);
+      assert.equal(count(after), count(before));
+
+      // A page without data is kept too. A better match takes its place.
+      assert.match(await load("/docs/new"), /<p>docs\/new<\/p>/);
+      await cp(
+        path.join(dir, "routes/index.html"),
+        path.join(dir, "routes/docs/new.html")
+      );
+      assert.match(await load("/docs/new"), /<h1>home/);
+    }));
+
+  test("make room for new ones", async () => {
+    const small = createApp(root, { maxKept: 1000 });
+    const load = async (url) =>
+      (await small(new Request(`http://localhost${url}`))).text();
+    const first = await load("/kept.json?q=first");
+    assert.equal(await load("/kept.json?q=first"), first);
+    for (let i = 0; i < 100; i++) await load(`/kept.json?q=${i}`);
+    assert.notEqual(await load("/kept.json?q=first"), first);
   });
 });
 

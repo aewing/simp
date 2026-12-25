@@ -1,11 +1,10 @@
-import { createReadStream } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
-import { createServer, STATUS_CODES } from "node:http";
+import { openAsBlob, readFileSync, statSync } from "node:fs";
+import { STATUS_CODES } from "node:http";
 import path from "node:path";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
-import { escapeHtml, render, scriptJson } from "./assets/render.js";
+import { escapeHtml, parse, render, scriptJson } from "./assets/render.js";
+
+export { serve } from "./serve.js";
 
 const MIME = {
   __proto__: null,
@@ -34,10 +33,13 @@ const MIME = {
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 const PUBLIC_DIRS = ["assets", "templates"];
-const NOSNIFF = { "X-Content-Type-Options": "nosniff" };
+const NOSNIFF = ["X-Content-Type-Options", "nosniff"];
+const HTML_HEADERS = [["Content-Type", MIME.html], NOSNIFF];
+const JSON_HEADERS = [["Content-Type", MIME.json], NOSNIFF];
+const MAX_READ = 2 ** 20; // Larger files are streamed.
 
 class HttpError extends Error {
-  constructor(status, headers = {}) {
+  constructor(status, headers = []) {
     super(STATUS_CODES[status] ?? "Error");
     this.status = status;
     this.headers = headers;
@@ -50,251 +52,338 @@ class HttpError extends Error {
  * never rejects: every failure becomes an error response.
  *
  * base is the path the site is published under. It fills in %base% and changes
- * nothing else: requests still start at /.
+ * nothing else: requests still start at /. maxKept is how many characters of
+ * replies to keep in memory, to send again.
  */
-export function createApp(root, { base = "/" } = {}) {
+export function createApp(root, { base = "/", maxKept = 5e7 } = {}) {
   const routeDir = path.join(root, "routes");
-  const templateDir = path.join(root, "templates");
+  const modules = new Map();
+  const pages = new Map();
+  const kept = new Map();
+  let keptSize = 0;
 
-  return async function app(request) {
-    let response;
-    try {
-      response = await dispatch(request);
-    } catch (error) {
-      response = await errorResponse(error, request);
+  async function app(request) {
+    const { method, headers } = request;
+    const url = new URL(request.url);
+    const reply = await answer({ method, url, headers, toWeb: () => request });
+    const { body } = reply;
+    if (method !== "HEAD") {
+      return reply instanceof Response ? reply : new Response(body, reply);
     }
-    if (request.method === "HEAD") {
-      await response.body?.cancel();
-      return new Response(null, response);
-    }
-    return response;
+    if (body instanceof ReadableStream) await body.cancel();
+    return new Response(null, reply);
+  }
+  app.answer = (request) => {
+    shareStats();
+    return answer(request);
   };
+  return app;
+
+  /**
+   * The app without the web objects, which cost more than everything else here.
+   * A request is { method, url, headers, toWeb }, where toWeb makes the Request
+   * that a handler gets. A reply is { status, headers, body }, or the Response
+   * that a handler returned.
+   */
+  async function answer(request) {
+    try {
+      return await dispatch(request);
+    } catch (error) {
+      return failure(error, request);
+    }
+  }
 
   async function dispatch(request) {
-    const url = new URL(request.url);
+    const { method, url } = request;
     const segments = decodePath(url.pathname);
-    const ext = extension(segments.at(-1) ?? "");
+    const last = segments.at(-1) ?? "";
+    const ext = path.extname(last).slice(1).toLowerCase();
+    const isPublic = PUBLIC_DIRS.includes(segments[0]);
+    if (ext === "json" && !isPublic) return endpoint(request);
 
-    if (PUBLIC_DIRS.includes(segments[0])) {
-      requireRead(request);
-      const [dir, ...rest] = segments;
-      return staticFile(inside(path.join(root, dir), rest), request);
+    if (method !== "GET" && method !== "HEAD") {
+      throw new HttpError(405, [["Allow", "GET, HEAD"]]);
     }
-    if (ext === "json") return endpoint(request);
-
-    requireRead(request);
+    if (isPublic) return staticFile(segments, MIME[ext], request);
     if (ext === "html") {
-      return new Response(null, {
-        status: 308,
-        headers: { Location: cleanPath(segments) + url.search },
-      });
+      const clean = encodePath(segments).replace(/((^|\/)index)?\.html$/i, "");
+      const headers = [["Location", `/${clean}${url.search}`]];
+      return { status: 308, headers, body: null };
     }
     // A known file type is a missing file (favicon.ico), not a slug (v1.2).
     if (ext in MIME) throw new HttpError(404);
-    return page(segments, request);
+
+    const { file, slug } = findRoute(segments, ".html");
+    const route = {
+      url: encodePath(segments),
+      path: file.slice(routeDir.length + 1).replaceAll(path.sep, "/"),
+      slug,
+      query: Object.fromEntries(url.searchParams),
+    };
+    return renderPage(file, route, request);
+  }
+
+  async function staticFile([dir, ...names], type, request) {
+    const file = findFile(path.join(root, dir), names.join("/"));
+    if (!file) throw new HttpError(404);
+    const { size, mtimeMs } = stat(file);
+    const etag = `W/"${size}-${mtimeMs}"`;
+    const headers = [["Cache-Control", "no-cache"], ["ETag", etag], NOSNIFF];
+    const asked = new Headers(request.headers);
+    if (asked.get("If-None-Match") === etag) {
+      return { status: 304, headers, body: null };
+    }
+    headers.push(["Content-Type", type ?? "application/octet-stream"]);
+    const body = size > MAX_READ ? await openAsBlob(file) : readFileSync(file);
+
+    // Video needs ranges to seek. If-Range takes a strong ETag, unlike ours.
+    const [, first, last] =
+      asked.get("Range")?.match(/^bytes=(\d*)-(\d*)$/i) ?? [];
+    const isRange = (first || last) && !asked.has("If-Range");
+    if (!isRange || request.method !== "GET") {
+      return { status: 200, headers, body };
+    }
+    const start = first ? Number(first) : Math.max(size - last, 0);
+    const end = first && last ? Math.min(last, size - 1) : size - 1;
+    if (start > end) {
+      throw new HttpError(416, [["Content-Range", `bytes */${size}`]]);
+    }
+    headers.push(["Content-Range", `bytes ${start}-${end}/${size}`]);
+    return { status: 206, headers, body: body.slice(start, end + 1) };
   }
 
   /**
    * Find the route file for a path: an exact match first, then the nearest
    * [slug] file walking up the tree, which captures the rest of the path.
    */
-  async function findRoute(segments, ext) {
+  function findRoute(segments, ext) {
+    const find = (...names) => findFile(routeDir, names.join("/") + ext);
     if (segments.at(-1) !== "[slug]") {
-      const index = inside(routeDir, [...segments, `index${ext}`]);
-      const exact = segments.length ? inside(routeDir, segments) : null;
-      for (const file of [exact && exact + ext, index]) {
-        if (await fileInfo(file)) return { file };
-      }
+      const file = find(...segments) ?? find(...segments, "index");
+      if (file) return { file };
     }
-    for (let i = segments.length - 1; i >= 0; i--) {
-      const file = inside(routeDir, [...segments.slice(0, i), `[slug]${ext}`]);
-      if (await fileInfo(file))
-        return { file, slug: segments.slice(i).join("/") };
+    // Go no deeper than the folders that exist, or a long path takes seconds.
+    let depth = 0;
+    let dir = routeDir;
+    for (const name of segments.slice(0, -1)) {
+      dir = path.join(dir, name);
+      if (name !== path.basename(name) || !stat(dir)) break;
+      depth++;
+    }
+    for (; depth >= 0; depth--) {
+      const file = find(...segments.slice(0, depth), "[slug]");
+      if (file) return { file, slug: segments.slice(depth).join("/") };
     }
     throw new HttpError(404);
   }
 
-  async function endpoint(request) {
-    const url = new URL(request.url);
-    const segments = decodePath(url.pathname.replace(/\.json$/, ""));
-    const { file, slug } = await findRoute(segments, ".json.js");
-    const module = await import(pathToFileURL(file));
+  async function endpoint({ method, url, toWeb }) {
+    const segments = decodePath(url.pathname.replace(/\.json$/i, ""));
+    const { file, slug } = findRoute(segments, ".json.js");
+    if (!modules.has(file)) {
+      modules.set(file, await import(pathToFileURL(file)));
+    }
+    const module = modules.get(file);
+    const copy = method === "GET" && recall(url, module);
+    if (copy) return copy;
 
-    const { method } = request;
     const handler = module[method] ?? (method === "HEAD" ? module.GET : null);
     if (!METHODS.includes(method) || !handler) {
       const allow = METHODS.filter((name) => module[name]);
-      throw new HttpError(405, { Allow: allow.join(", ") });
+      throw new HttpError(405, [["Allow", allow.join(", ")]]);
     }
-
     const query = Object.fromEntries(url.searchParams);
-    const result = await handler(request, { slug, query });
-    if (result instanceof Response) return result;
-    if (!result) throw new Error(`${method} ${url.pathname} returned nothing`);
-
-    const { status = 200, body = {}, headers } = result;
-    if ([204, 205, 304].includes(status)) {
-      return new Response(null, { status, headers });
+    const result = await handler(toWeb(), { slug, query });
+    const status = result ? (result.status ?? 200) : "nothing";
+    if (!(status >= 200 && status <= 599)) {
+      throw new Error(`${method} ${url.pathname} returned ${status}`);
     }
-    const response = Response.json(body, { status, headers });
-    response.headers.set("X-Content-Type-Options", "nosniff");
-    return response;
+    const reply = result instanceof Response ? result : json(result);
+    const age = method === "GET" && status === 200 && sharedAge(reply.headers);
+    if (!age) return reply;
+
+    const isWeb = reply instanceof Response;
+    const body = isWeb ? Buffer.from(await reply.arrayBuffer()) : reply.body;
+    const expires = Date.now() + age * 1000;
+    const { headers } = reply;
+    return keep(url, module, { status, headers, body, expires });
   }
 
-  async function page(segments, request) {
-    const { file, slug } = await findRoute(segments, ".html");
-    const route = {
-      url: encodePath(segments),
-      path: path.relative(routeDir, file).replaceAll(path.sep, "/"),
-      slug,
-      query: Object.fromEntries(new URL(request.url).searchParams),
-    };
-    return renderPage(file, { route, request });
-  }
-
-  async function renderPage(file, { route, request, data = {}, status = 200 }) {
-    const [layout, body] = await Promise.all([
-      loadSource(path.join(root, "layout.html")),
-      loadSource(file),
-    ]);
-    const directives = [...layout.directives, ...body.directives];
+  async function renderPage(file, route, request, status = 200, extra = {}) {
+    const page = loadPage(file);
+    const copy = status === 200 && recall(request.url, page);
+    if (copy) return copy;
 
     // Load data
-    const results = await Promise.all(
-      directives
-        .filter(({ type }) => type === "data")
-        .map(async ({ value }) => {
-          const [name, target] = value.split(/\s+/);
-          return [name, await endpoint(dataRequest(target, route, request))];
-        })
+    const slug = encodePath((route.slug ?? "").split("/"));
+    const replies = await Promise.all(
+      page.data.map(async ([name, target, scope]) => {
+        const url = new URL(target.replaceAll("%slug%", slug), request.url);
+        url.search ||= request.url.search;
+        const toWeb = () => new Request(url, { headers: request.headers });
+        const reply = await endpoint({ method: "GET", url, toWeb });
+        return { name, scope, reply };
+      })
     );
-    for (const [name, response] of results) {
-      if (response.status >= 400) throw new HttpError(response.status);
-      if (response.status >= 300) return response;
-      data[name] = await response.json();
+    const values = { route, ...extra };
+    const shared = { ...extra }; // What scripts get
+    for (const { name, scope, reply } of replies) {
+      if (reply.status >= 400) throw new HttpError(reply.status);
+      if (reply.status >= 300) return reply;
+      const isWeb = reply instanceof Response;
+      values[name] = JSON.parse(isWeb ? await reply.text() : reply.body);
+      if (scope !== "server") shared[name] = values[name];
     }
 
     // Render
-    const values = { route, ...data };
+    const json = scriptJson(JSON.stringify({ ...route, data: shared }));
     const tokens = {
       base: escapeHtml(base),
       slug: escapeHtml(route.slug ?? ""),
     };
-    const title = directives.findLast(({ type }) => type === "title");
-    tokens.title = render(title?.value ?? "simp", values, tokens);
-    const html = render(layout.source, values, {
-      ...tokens,
-      head: `<script>window.route = ${scriptJson({ ...route, data })}</script>`,
-      body: render(body.source, values, tokens),
-    });
-    return new Response(html, {
-      status,
-      headers: { "Content-Type": MIME.html, ...NOSNIFF },
-    });
+    tokens.title = render(page.title, values, tokens);
+    tokens.body = render(page.body, values, tokens);
+    tokens.head = `<script>window.route = ${json}</script>`;
+    const body = render(page.layout, values, tokens);
+
+    // A page can be sent again for as long as all of its data can. Without
+    // data, that is until its files change.
+    const expires = Math.min(...replies.map(({ reply }) => reply.expires ?? 0));
+    const reply = { status, headers: HTML_HEADERS, body, expires };
+    return status === 200 && expires ? keep(request.url, page, reply) : reply;
   }
 
-  /** Read an HTML file, inline its templates and lift out its directives. */
-  async function loadSource(file, parents = []) {
-    if (parents.includes(file)) {
-      throw new Error(`Circular @template: ${[...parents, file].join(" -> ")}`);
+  /**
+   * Read a page and its layout, inline their templates and lift out their
+   * directives. This is done again only when one of the files has changed.
+   */
+  function loadPage(file) {
+    const last = pages.get(file);
+    if (last?.files.every(([name, time]) => stat(name)?.ctimeMs === time)) {
+      return last;
     }
-    const directives = [];
-    const parts = [];
-    let end = 0;
-    const text = await readFile(file, "utf8");
-    for (const match of text.matchAll(
-      /<!--\s*@(template|data|title)\s+(.*?)\s*-->/g
-    )) {
-      const [comment, type, value] = match;
-      parts.push(text.slice(end, match.index));
-      end = match.index + comment.length;
-      if (type === "template") {
-        const template = path.join(templateDir, `${value}.html`);
-        const child = await loadSource(template, [...parents, file]);
-        parts.push(child.source);
-        directives.push(...child.directives);
-      } else {
-        directives.push({ type, value });
+    const files = new Map();
+    const page = { data: [], title: "simp" };
+    const read = (file, parents = []) => {
+      if (parents.includes(file)) {
+        const chain = [...parents, file].join(" -> ");
+        throw new Error(`Circular @template: ${chain}`);
       }
-    }
-    parts.push(text.slice(end));
-    return { source: parts.join(""), directives };
+      files.set(file, stat(file)?.ctimeMs);
+      return readFileSync(file, "utf8").replace(
+        /<!--\s*@(template|data|title)\s+(.*?)\s*-->/g,
+        (comment, type, value) => {
+          if (type === "template") {
+            const template = path.join(root, "templates", `${value}.html`);
+            return read(template, [...parents, file]);
+          }
+          if (type === "data") page.data.push(value.split(/\s+/));
+          if (type === "title") page.title = value;
+          return "";
+        }
+      );
+    };
+    page.layout = parse(read(path.join(root, "layout.html")));
+    page.body = parse(read(file));
+    page.title = parse(page.title);
+    page.files = [...files];
+    pages.set(file, page);
+    return page;
   }
 
-  async function errorResponse(error, request) {
+  /** The reply kept for a URL, if what made it is the same and it is not old. */
+  function recall(url, source) {
+    const copy = kept.get(url.href);
+    const isRight = copy?.source === source && copy.reply.expires > Date.now();
+    return isRight ? copy.reply : null;
+  }
+
+  /** Keep a reply to send again, in place of the oldest if there are many. */
+  function keep({ href }, source, reply) {
+    drop(href);
+    kept.set(href, { source, reply });
+    keptSize += reply.body.length;
+    for (const oldest of kept.keys()) {
+      if (keptSize <= maxKept) break;
+      drop(oldest);
+    }
+    return reply;
+  }
+
+  function drop(href) {
+    keptSize -= kept.get(href)?.reply.body.length ?? 0;
+    kept.delete(href);
+  }
+
+  async function failure(error, request) {
     const { status, message, headers } =
       error instanceof HttpError ? error : new HttpError(500);
-    if (status >= 500) console.error(request.method, request.url, error);
-
-    if (new URL(request.url).pathname.endsWith(".json")) {
-      return Response.json(
-        { error: message },
-        { status, headers: { ...headers, ...NOSNIFF } }
-      );
+    const { method, url } = request;
+    if (status >= 500) console.error(method, url.href, error);
+    if (url.pathname.endsWith(".json")) {
+      return json({ status, headers, body: { error: message } });
     }
-    let response;
-    try {
-      response = await renderPage(path.join(root, "error.html"), {
-        route: { url: new URL(request.url).pathname.slice(1), query: {} },
-        request,
-        data: { status, message },
-        status,
-      });
-    } catch {
-      response = new Response(message, {
-        status,
-        headers: { "Content-Type": MIME.txt },
-      });
-    }
-    for (const [name, value] of Object.entries(headers)) {
-      response.headers.set(name, value);
-    }
-    return response;
+    const file = path.join(root, "error.html");
+    const route = { url: url.pathname.slice(1), query: {} };
+    const data = { status, message };
+    const reply = await renderPage(file, route, request, status, data).catch(
+      () => ({ status, headers: [["Content-Type", MIME.txt]], body: message })
+    );
+    return {
+      status: reply.status,
+      headers: [...reply.headers, ...headers],
+      body: reply.body,
+    };
   }
 }
 
-/** Serve an app over HTTP. Resolves with the server once it is listening. */
-export function serve(app, port, host) {
-  const server = createServer(async (req, res) => {
-    let request;
-    try {
-      request = toRequest(req);
-    } catch {
-      res.writeHead(400).end(STATUS_CODES[400]);
-      return;
-    }
-    const { status, headers, body } = await app(request);
-    res.writeHead(status, [...headers].flat());
-    if (!body) return res.end();
-    try {
-      await pipeline(Readable.fromWeb(body), res);
-    } catch (error) {
-      // The client going away mid-response is routine.
-      if (error.code !== "ERR_STREAM_PREMATURE_CLOSE") console.error(error);
-    }
-  });
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(port, host, () => resolve(server));
-  });
-}
-
-function toRequest(req) {
-  if (!req.url.startsWith("/")) throw new Error("Unsupported request target");
-  const hasBody = !["GET", "HEAD"].includes(req.method);
-  // Concatenate: new URL("//evil.example", base) would replace the host.
-  return new Request(`http://${req.headers.host ?? "localhost"}${req.url}`, {
-    method: req.method,
-    headers: req.headers,
-    body: hasBody ? Readable.toWeb(req) : undefined,
-    duplex: "half",
-  });
-}
-
-function requireRead({ method }) {
-  if (method !== "GET" && method !== "HEAD") {
-    throw new HttpError(405, { Allow: "GET, HEAD" });
+/** Turn what a handler returned into a reply with a JSON body. */
+function json({ status = 200, headers, body = {} }) {
+  if (headers) {
+    headers = new Headers(headers);
+    if (!headers.has("Content-Type")) headers.set("Content-Type", MIME.json);
+    headers.set(...NOSNIFF);
   }
+  const isEmpty = [204, 205, 304].includes(status);
+  const text = isEmpty ? null : JSON.stringify(body);
+  return { status, headers: headers ?? JSON_HEADERS, body: text };
+}
+
+/** For how many seconds a reply says that anyone may be sent a copy of it. */
+function sharedAge(headers) {
+  if (headers === JSON_HEADERS) return 0;
+  const control = headers.get("Cache-Control") ?? "";
+  if (/private|no-store|no-cache/i.test(control)) return 0;
+  if (headers.has("Set-Cookie") || headers.has("Vary")) return 0;
+  return Number(control.match(/s-maxage=(\d+)/i)?.[1] ?? 0);
+}
+
+/** Join a name onto a directory, if that makes a file inside it. */
+function findFile(dir, name) {
+  const file = path.join(dir, name);
+  return file.startsWith(dir + path.sep) && stat(file)?.isFile() ? file : null;
+}
+
+/** Synchronous, because a trip through the thread pool takes 30 times longer. */
+function stat(file) {
+  if (stats?.has(file)) return stats.get(file);
+  let info;
+  try {
+    info = statSync(file, { throwIfNoEntry: false });
+  } catch {
+    // Not a possible name, such as one that is too long
+  }
+  stats?.set(file, info);
+  return info;
+}
+
+let stats = null;
+
+/** Let requests that reach a server at the same moment share what stat says. */
+function shareStats() {
+  if (stats) return;
+  stats = new Map();
+  setImmediate(() => (stats = null));
 }
 
 function decodePath(pathname) {
@@ -307,49 +396,4 @@ function decodePath(pathname) {
 
 function encodePath(segments) {
   return segments.map(encodeURIComponent).join("/");
-}
-
-function cleanPath(segments) {
-  const clean = [...segments.slice(0, -1), segments.at(-1).slice(0, -5)];
-  if (clean.at(-1) === "index") clean.pop();
-  return `/${encodePath(clean)}`;
-}
-
-/** Join segments onto a directory, or null if the result would escape it. */
-function inside(base, segments) {
-  const file = path.join(base, ...segments);
-  return file.startsWith(base + path.sep) ? file : null;
-}
-
-function extension(file) {
-  return path.extname(file).slice(1).toLowerCase();
-}
-
-async function fileInfo(file) {
-  const info = file && (await stat(file).catch(() => null));
-  return info?.isFile() ? info : null;
-}
-
-async function staticFile(file, request) {
-  const info = await fileInfo(file);
-  if (!info) throw new HttpError(404);
-  const headers = {
-    "Cache-Control": "no-cache",
-    ETag: `W/"${info.size.toString(36)}-${info.mtimeMs.toString(36)}"`,
-    ...NOSNIFF,
-  };
-  if (request.headers.get("If-None-Match") === headers.ETag) {
-    return new Response(null, { status: 304, headers });
-  }
-  headers["Content-Type"] = MIME[extension(file)] ?? "application/octet-stream";
-  headers["Content-Length"] = info.size;
-  return new Response(Readable.toWeb(createReadStream(file)), { headers });
-}
-
-/** @data requests carry the page's headers and, unless they set one, its query. */
-function dataRequest(target, route, request) {
-  const slug = encodePath((route.slug ?? "").split("/"));
-  const url = new URL(target.replaceAll("%slug%", slug), request.url);
-  url.search ||= new URL(request.url).search;
-  return new Request(url, { headers: request.headers });
 }
