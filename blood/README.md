@@ -14,6 +14,7 @@ It runs on Linux and macOS. Install Blood and Clang 16 or later, then build it:
 
 ```bash
 cd blood
+blood pkg fetch
 blood build simp.front.main -o simp-front
 ```
 

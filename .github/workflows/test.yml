@@ -31,6 +31,7 @@ jobs:
   blood:
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-15]
     steps:
@@ -42,7 +43,7 @@ jobs:
       - uses: anomalyco/blood/.github/actions/setup-blood@f3fc22cb0beab5bef698feaf274a7d472deb61af # v0.0.23
         with:
           working-directory: blood
-      - run: blood build simp.front.main -o simp-front
+      - run: blood pkg fetch && blood build simp.front.main -o simp-front
         working-directory: blood
       - run: node --test blood/test.js
       - run: bun test ./blood/test.js
