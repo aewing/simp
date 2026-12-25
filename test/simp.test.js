@@ -369,3 +369,16 @@ test("the demo app renders", async () => {
   assert.match((await page("/article/hello-world"))[1], /<title>Hello, world!/);
   assert.equal((await page("/article/nope"))[0], 404);
 });
+
+test("the greeting example rejects bad input", async () => {
+  const demo = createApp(path.join(import.meta.dirname, ".."));
+  const greet = (body) =>
+    demo(new Request("http://localhost/greet.json", { method: "POST", body }));
+
+  const response = await greet('{"name":" Bo "}');
+  assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), { greeting: "Hello, Bo!" });
+  for (const body of ["not json", "null", "{}", '{"name":" "}']) {
+    assert.equal((await greet(body)).status, 422, body);
+  }
+});
