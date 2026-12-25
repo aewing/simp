@@ -93,3 +93,6 @@ Everything else is the site: `routes/`, `templates/`, `assets/`, `data/`, `lib/`
 ## License
 
 [MIT](LICENSE)
+
+The site's headings are set in Dela Gothic One, under the
+[SIL Open Font License](assets/dela-gothic-one.txt).

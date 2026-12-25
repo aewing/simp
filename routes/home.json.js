@@ -4,6 +4,7 @@ export async function GET() {
   const server = await sources("simp.js", "serve.js", "assets/render.js");
   return {
     body: {
+      server,
       lines: server
         .map(({ code }) => code.split("\n").length)
         .reduce((total, lines) => total + lines),

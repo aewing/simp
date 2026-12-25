@@ -12,8 +12,16 @@
       name="description"
       content="A zero dependency web framework small enough to read."
     />
+    <meta name="theme-color" content="#ffa30f" />
     <link rel="icon" href="assets/chili.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="assets/chili.png" />
+    <link
+      rel="preload"
+      href="assets/dela-gothic-one.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="assets/site.css" />
     <script>
       // Before the first paint, so a chosen theme does not flash.
@@ -36,7 +44,9 @@
   <body>
     <a class="skip" href="{{ route.url }}#main">Skip to content</a>
     <header class="site-header">
-      <a class="brand" href="./">simp</a>
+      <a class="brand" href="./">
+        <img src="assets/chili.svg" alt="" width="36" height="36" />simp
+      </a>
       <nav aria-label="Main">
         <a href="guide">Guide</a>
         <a href="examples">Examples</a>
@@ -59,7 +69,17 @@
     </header>
     <main id="main">%body%</main>
     <footer class="site-footer">
-      <a href="https://github.com/aewing/simp">Source on GitHub</a>
+      <a class="brand" href="./">simp</a>
+      <nav aria-label="Footer">
+        <a href="guide">Guide</a>
+        <a href="examples">Examples</a>
+        <a href="playground">Playground</a>
+        <a href="benchmarks">Benchmarks</a>
+        <a href="https://github.com/aewing/simp">Source on GitHub</a>
+        <a href="https://github.com/aewing/simp/blob/main/LICENSE"
+          >MIT license</a
+        >
+      </nav>
     </footer>
   </body>
 </html>

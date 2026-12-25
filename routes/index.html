@@ -6,8 +6,7 @@
     <h1>A web framework small enough to read</h1>
     <p>
       simp turns a folder of HTML into a website, with server rendering, JSON
-      endpoints and web components. The server is {{ home.lines }} lines of
-      JavaScript, and it has no dependencies and no build step.
+      endpoints and web components. It has no dependencies and no build step.
     </p>
     <p class="actions">
       <a class="button" href="guide">Read the guide</a>
@@ -26,37 +25,134 @@
 </section>
 
 <section class="band">
-  <h2>Start it</h2>
-  <p>With Node 22 or later, or Bun, there is nothing else to install.</p>
+  <header>
+    <h2>Start it</h2>
+    <p>With Node 22 or later, or Bun, there is nothing else to install.</p>
+  </header>
   <figure class="source">
     <figcaption>Terminal</figcaption>
-    <pre tabindex="0"><code class="language-sh">git clone https://github.com/aewing/simp
+    <pre
+      tabindex="0"
+    ><code class="language-sh">git clone https://github.com/aewing/simp
 cd simp
 npm run dev</code></pre>
   </figure>
 </section>
 
-<section class="band">
-  <h2>Two files make a page</h2>
-  <p>
-    An HTML file says what the page looks like, and a script beside it supplies
-    the data. These two are running on this site:
-    <a href="article/hello-world">open the page they make</a>.
-  </p>
-  <div class="pair">
-    {{#home.page}}
-    <!-- @template source -->
-    {{/home.page}} {{#home.endpoint}}
-    <!-- @template source -->
-    {{/home.endpoint}}
+<section class="band wide">
+  <header>
+    <h2>Two files make a page</h2>
+    <p>
+      An HTML file says what the page looks like, and a script beside it
+      supplies the data. These two are at work on this site, where they make
+      <a href="article/hello-world">this page</a>.
+    </p>
+  </header>
+  <div class="made">
+    <div class="files">
+      {{#home.page}}
+      <!-- @template source -->
+      {{/home.page}} {{#home.endpoint}}
+      <!-- @template source -->
+      {{/home.endpoint}}
+    </div>
+    <figure class="running">
+      <figcaption>/article/hello-world</figcaption>
+      <iframe
+        src="article/hello-world"
+        title="The page those files make"
+        loading="lazy"
+        inert
+      ></iframe>
+    </figure>
+  </div>
+</section>
+
+<section class="whole">
+  <header>
+    <h2>This is all of it</h2>
+    <p>
+      The server and the template language are these three files. You are
+      looking at every one of their {{ home.lines }} lines.
+      <span class="hint">Point at some to read them.</span>
+      <a href="https://github.com/aewing/simp/blob/main/simp.js"
+        >Start reading on GitHub</a
+      >
+    </p>
+  </header>
+  <div class="poster" role="img" aria-label="The source code of simp">
+    <pre>
+{{#home.server}}<code class="language-js">{{ code }}
+</code>{{/home.server}}</pre>
   </div>
 </section>
 
 <section class="band">
-  <h2>Try it here</h2>
-  <p>
-    The template language runs in the browser as well as on the server, so you
-    can <a href="playground">write a template in the playground</a> before you
-    download anything.
-  </p>
+  <header>
+    <h2>What it does</h2>
+    <p>
+      Not much more than this. The <a href="guide">guide</a> covers everything
+      on one page.
+    </p>
+  </header>
+  <dl class="does">
+    <div>
+      <dt><a href="guide#routes">Files are routes</a></dt>
+      <dd>
+        Put a file in a folder and it has an address. One named
+        <code>[slug]</code> answers for the rest.
+      </dd>
+    </div>
+    <div>
+      <dt><a href="guide#data">Data comes first</a></dt>
+      <dd>
+        A page loads its JSON on the server, so it arrives finished and works
+        without JavaScript.
+      </dd>
+    </div>
+    <div>
+      <dt><a href="guide#pages">Text stays text</a></dt>
+      <dd>What you print is escaped, unless you say that it is HTML.</dd>
+    </div>
+    <div>
+      <dt><a href="guide#components">Real web components</a></dt>
+      <dd>
+        One short function makes a custom element from a
+        <code>&lt;template&gt;</code>.
+      </dd>
+    </div>
+    <div>
+      <dt><a href="guide#caching">Caching, if you ask</a></dt>
+      <dd>
+        Say how long an answer lasts, and simp reuses the page until then.
+      </dd>
+    </div>
+    <div>
+      <dt><a href="guide#export">Files, if you prefer</a></dt>
+      <dd>One command saves the whole site for a static host.</dd>
+    </div>
+  </dl>
 </section>
+
+<section class="band">
+  <header>
+    <h2>Try it here</h2>
+  </header>
+  <div>
+    <p>
+      The template language runs in the browser as well as on the server, so you
+      can write a template before you download anything.
+    </p>
+    <p><a class="button" href="playground">Open the playground</a></p>
+  </div>
+</section>
+
+<script type="module">
+  // Magnify the part of the source under the pointer.
+  const poster = document.querySelector(".poster");
+  poster.addEventListener("pointermove", ({ clientX, clientY }) => {
+    const { left, top, width, height } = poster.getBoundingClientRect();
+    poster.style.setProperty("--x", `${((clientX - left) / width) * 100}%`);
+    poster.style.setProperty("--y", `${((clientY - top) / height) * 100}%`);
+  });
+</script>
