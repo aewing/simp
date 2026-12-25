@@ -1,0 +1,30 @@
+<div class="table">
+  <table class="results">
+    <thead>
+      <tr>
+        <th scope="col">Framework</th>
+        <th scope="col">Packages</th>
+        <th scope="col">Size</th>
+        <th scope="col">Startup</th>
+        <th scope="col">Pages/s</th>
+        <th scope="col">Range</th>
+        <th scope="col">JSON/s</th>
+        <th scope="col">Range</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#rows}}
+      <tr>
+        <th scope="row">{{ name }}</th>
+        <td>{{ packages }}</td>
+        <td>{{ size }}</td>
+        <td>{{ startup }}</td>
+        <td>{{ page }}</td>
+        <td>{{ pageRange }}</td>
+        <td>{{ json }}</td>
+        <td>{{ jsonRange }}</td>
+      </tr>
+      {{/rows}}
+    </tbody>
+  </table>
+</div>
