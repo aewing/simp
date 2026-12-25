@@ -1,9 +1,11 @@
 <!-- @title {{ article.title }} | simp -->
 <!-- @data article /article/%slug%.json -->
 
-<article class="prose">
+<header class="page-header">
   <h1 style="view-transition-name: {{ article.slug }}">{{ article.title }}</h1>
-  <p class="lead">{{ article.summary }}</p>
+  <p>{{ article.summary }}</p>
+</header>
+<article class="prose">
   {{#article.body}}
   <p>{{ . }}</p>
   {{/article.body}}

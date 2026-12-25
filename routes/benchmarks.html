@@ -4,18 +4,20 @@
 {{#bench}}
 <header class="page-header">
   <h1>Benchmarks</h1>
-  <p class="lead">
+  <p>
     One page and one JSON endpoint, built the usual way in simp and in five
     popular frameworks, then measured on the same machine.
   </p>
 </header>
 
-<section class="band">
-  <h2>What you install</h2>
-  <p>
-    The area of each square is what a framework puts on your disk, with the
-    packages it needs. simp is the orange speck.
-  </p>
+<section class="band wide">
+  <header>
+    <h2>What you install</h2>
+    <p>
+      The area of each square is what a framework puts on your disk, with the
+      packages it needs. simp is the orange speck.
+    </p>
+  </header>
   <ul class="squares">
     {{#squares}}
     <li class="{{ kind }}" style="--side: {{ side }}">
@@ -24,10 +26,7 @@
     </li>
     {{/squares}}
   </ul>
-</section>
-
-<section class="band">
-  <div class="pair charts">
+  <div class="pair">
     {{#charts.packages}}
     <!-- @template bars -->
     {{/charts.packages}} {{#charts.startup}}
@@ -37,19 +36,22 @@
 </section>
 
 <section class="band">
-  <h2>How fast it answers</h2>
-  <p>
-    The page lists 20 articles and counts its views, so it has to be rendered
-    again for every request. “No framework” is the same page written by hand on
-    <code>node:http</code>, to show what a framework costs. On Bun, simp and
-    Hono use Bun's own server in place of <code>node:http</code>.
-  </p>
-  <p>
-    On Node, simp is about as fast as Express, and Hono and Fastify are faster.
-    On Bun, simp passes Fastify for pages but not for JSON, and Hono is faster
-    at both.
-  </p>
-  <div class="pair charts">
+  <header>
+    <h2>How fast it answers</h2>
+    <p>
+      The page lists 20 articles and counts its views, so it has to be rendered
+      again for every request. “No framework” is the same page written by hand
+      on
+      <code>node:http</code>, to show what a framework costs. On Bun, simp and
+      Hono use Bun's own server in place of <code>node:http</code>.
+    </p>
+    <p>
+      On Node, simp is about as fast as Express, and Hono and Fastify are
+      faster. On Bun, simp passes Fastify for pages but not for JSON, and Hono
+      is faster at both.
+    </p>
+  </header>
+  <div class="pair">
     {{#charts.page}}
     <!-- @template bars -->
     {{/charts.page}} {{#charts.json}}
@@ -63,15 +65,17 @@
 </section>
 
 <section class="band">
-  <h2>When a page may be reused</h2>
-  <p>
-    An answer in simp can say
-    <a href="guide#caching">for how long it may be reused</a>. This is the same
-    page, with that set to a minute. Other frameworks can reuse pages as well,
-    with a setting of their own or a cache in front, and that is not measured
-    here.
-  </p>
-  <div class="pair charts">
+  <header>
+    <h2>When a page may be reused</h2>
+    <p>
+      An answer in simp can say
+      <a href="guide#caching">for how long it may be reused</a>. This is the
+      same page, with that set to a minute. Other frameworks can reuse pages as
+      well, with a setting of their own or a cache in front, and that is not
+      measured here.
+    </p>
+  </header>
+  <div class="pair">
     {{#charts.reuse}}
     <!-- @template bars -->
     {{/charts.reuse}} {{#charts.bunReuse}}
@@ -81,48 +85,52 @@
 </section>
 
 <section class="band">
-  <h2>How it was measured</h2>
-  <p>
-    {{ rounds }} rounds on {{ machine.cores }} cores of an {{ machine.cpu }},
-    with Node {{ node.version }} and Bun {{ bun.version }}. In each round every
-    framework took a turn: one server process, 50 connections, a warm-up, then
-    {{ seconds }} seconds of requests. The figures are medians, and the ranges
-    are the slowest and fastest rounds.
-  </p>
-  <p>
-    Every app has to return the same articles, correctly escaped, or the run
-    stops. Astro and Next.js do much more than this page needs, and both can
-    save a page like it as a static file, which would be faster than any figure
-    here. Your own app will spend most of its time on its own work, so treat
-    these as the cost of the framework and not as a forecast.
-  </p>
-  <p>
-    The test does not ask for compressed pages. Browsers do, and simp then sends
-    far less but works harder for it: {{ gzip }} pages a second on Node, instead
-    of {{ plain }}. The other apps do not compress unless you add it.
-  </p>
-  <p>
-    The apps and the script are in
-    <a href="https://github.com/aewing/simp/tree/main/bench"
-      >the <code>bench</code> directory</a
-    >. To run them yourself:
-  </p>
-  <figure class="source">
-    <figcaption>Terminal</figcaption>
-    <pre tabindex="0"><code class="language-sh">cd bench
+  <header>
+    <h2>How it was measured</h2>
+  </header>
+  <div>
+    <p>
+      {{ rounds }} rounds on {{ machine.cores }} cores of an {{ machine.cpu }},
+      with Node {{ node.version }} and Bun {{ bun.version }}. In each round
+      every framework took a turn: one server process, 50 connections, a
+      warm-up, then {{ seconds }} seconds of requests. The figures are medians,
+      and the ranges are the slowest and fastest rounds.
+    </p>
+    <p>
+      Every app has to return the same articles, correctly escaped, or the run
+      stops. Astro and Next.js do much more than this page needs, and both can
+      save a page like it as a static file, which would be faster than any
+      figure here. Your own app will spend most of its time on its own work, so
+      treat these as the cost of the framework and not as a forecast.
+    </p>
+    <p>
+      The test does not ask for compressed pages. Browsers do, and simp then
+      sends far less but works harder for it: {{ gzip }} pages a second on Node,
+      instead of {{ plain }}. The other apps do not compress unless you add it.
+    </p>
+    <p>
+      The apps and the script are in
+      <a href="https://github.com/aewing/simp/tree/main/bench"
+        >the <code>bench</code> directory</a
+      >. To run them yourself:
+    </p>
+    <figure class="source">
+      <figcaption>Terminal</figcaption>
+      <pre tabindex="0"><code class="language-sh">cd bench
 npm install
 node run.js</code></pre>
-  </figure>
+    </figure>
+  </div>
 </section>
 
-<section class="band">
+<section class="band wide">
   <h2>All results on Node</h2>
   {{#node}}
   <!-- @template results -->
   {{/node}}
 </section>
 
-<section class="band">
+<section class="band wide">
   <h2>All results on Bun</h2>
   {{#bun}}
   <!-- @template results -->
