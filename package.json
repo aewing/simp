@@ -2,6 +2,7 @@
   "name": "simp",
   "version": "0.1.0",
   "description": "A zero dependency web framework small enough to read",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,6 +12,6 @@
     "start": "node index.js",
     "dev": "node --watch index.js",
     "export": "node export.js",
-    "test": "node --test"
+    "test": "node --test \"test/*.test.js\""
   }
 }
