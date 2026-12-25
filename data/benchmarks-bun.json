@@ -1,0 +1,151 @@
+{
+  "runtime": "bun",
+  "version": "1.4.5",
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4
+  },
+  "rounds": 5,
+  "seconds": 3,
+  "results": [
+    {
+      "id": "node",
+      "name": "No framework",
+      "packages": 0,
+      "bytes": 0,
+      "startup": {
+        "median": 31,
+        "low": 24,
+        "high": 39
+      },
+      "page": {
+        "median": 38557,
+        "low": 33665,
+        "high": 39849,
+        "p99": 2,
+        "cpu": 1.07
+      },
+      "json": {
+        "median": 70634,
+        "low": 69337,
+        "high": 72298,
+        "p99": 1,
+        "cpu": 1.02
+      }
+    },
+    {
+      "id": "simp",
+      "name": "simp",
+      "packages": 0,
+      "bytes": 22770,
+      "startup": {
+        "median": 36,
+        "low": 28,
+        "high": 57
+      },
+      "page": {
+        "median": 18598,
+        "low": 17074,
+        "high": 19297,
+        "p99": 5,
+        "cpu": 1.02
+      },
+      "json": {
+        "median": 56078,
+        "low": 49116,
+        "high": 57526,
+        "p99": 2,
+        "cpu": 1.02
+      },
+      "kept": {
+        "median": 63222,
+        "low": 58987,
+        "high": 64621,
+        "p99": 2,
+        "cpu": 1.01
+      },
+      "gzip": {
+        "median": 11948,
+        "low": 11328,
+        "high": 13089,
+        "p99": 8,
+        "cpu": 1.05
+      }
+    },
+    {
+      "id": "express",
+      "name": "Express",
+      "packages": 66,
+      "bytes": 2660159,
+      "startup": {
+        "median": 84,
+        "low": 74,
+        "high": 95
+      },
+      "page": {
+        "median": 14476,
+        "low": 13622,
+        "high": 15555,
+        "p99": 6,
+        "cpu": 1.09
+      },
+      "json": {
+        "median": 38880,
+        "low": 38069,
+        "high": 42822,
+        "p99": 3,
+        "cpu": 1.07
+      }
+    },
+    {
+      "id": "fastify",
+      "name": "Fastify",
+      "packages": 51,
+      "bytes": 9399968,
+      "startup": {
+        "median": 127,
+        "low": 102,
+        "high": 155
+      },
+      "page": {
+        "median": 16112,
+        "low": 14748,
+        "high": 16749,
+        "p99": 6,
+        "cpu": 1.07
+      },
+      "json": {
+        "median": 61984,
+        "low": 57674,
+        "high": 64641,
+        "p99": 2,
+        "cpu": 1.03
+      }
+    },
+    {
+      "id": "hono",
+      "name": "Hono",
+      "packages": 2,
+      "bytes": 860878,
+      "startup": {
+        "median": 18,
+        "low": 15,
+        "high": 23
+      },
+      "page": {
+        "median": 31093,
+        "low": 20100,
+        "high": 34270,
+        "p99": 3,
+        "cpu": 1.02
+      },
+      "json": {
+        "median": 81051,
+        "low": 73777,
+        "high": 85946,
+        "p99": 1,
+        "cpu": 1
+      }
+    }
+  ]
+}

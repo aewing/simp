@@ -261,8 +261,27 @@ pre {
     }
   }
 
-  @container (max-width: 480px) {
-    font-size: 15px;
+  /* Give the links a row of their own. */
+  @container (max-width: 560px) {
+    flex-wrap: wrap;
+    column-gap: 16px;
+
+    .brand {
+      padding-block-end: 4px;
+    }
+    nav {
+      order: 1;
+      flex-basis: 100%;
+      justify-content: space-between;
+      font-size: 15px;
+
+      a {
+        padding: 4px 0 6px;
+      }
+    }
+    button {
+      margin-inline-start: auto;
+    }
   }
 }
 
@@ -661,5 +680,120 @@ dl {
     color: transparent;
     caret-color: var(--ink);
     resize: none;
+  }
+}
+
+/* Benchmarks */
+
+/* One framework is the subject, and the rest are there to compare it with. */
+.chart,
+.squares {
+  --mark: light-dark(oklch(78% 0.02 265), oklch(50% 0.03 265));
+
+  ul& {
+    margin: 0;
+  }
+  .simp {
+    --mark: light-dark(var(--cobalt), var(--orange));
+  }
+}
+
+.charts {
+  gap: 48px;
+
+  p + & {
+    margin-block-start: 32px;
+  }
+}
+
+.chart {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 16px;
+
+    span {
+      color: var(--quiet);
+    }
+  }
+
+  ul {
+    display: grid;
+    gap: 10px;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 124px 1fr;
+    white-space: nowrap;
+    align-items: center;
+    line-height: 1.4;
+
+    &.simp {
+      font-weight: 700;
+    }
+  }
+
+  /* The label sits past the end of the bar, so leave room for it. */
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-inline-start: 1px solid var(--quiet);
+    font-variant-numeric: tabular-nums;
+
+    &::before {
+      content: "";
+      width: calc((100% - 80px) * var(--share));
+      height: 20px;
+      border-radius: 0 4px 4px 0;
+      background: var(--mark);
+    }
+  }
+}
+
+.squares {
+  --largest: clamp(240px, 38cqw, 440px);
+  --mark: light-dark(oklch(89% 0.015 265), oklch(38% 0.03 265));
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 32px;
+  padding-block-start: 16px;
+  list-style: none;
+
+  li {
+    display: grid;
+    gap: 8px;
+  }
+  strong {
+    display: block;
+    font-size: 20px;
+    line-height: 1.2;
+  }
+  .square {
+    width: calc(var(--largest) * var(--side));
+    aspect-ratio: 1;
+    background: var(--mark);
+  }
+  .simp {
+    --mark: var(--orange);
+  }
+}
+
+.results {
+  white-space: nowrap;
+
+  td,
+  th:not(:first-child) {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
   }
 }

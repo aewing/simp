@@ -1,0 +1,14 @@
+<figure class="chart">
+  <figcaption>
+    <strong>{{ title }}</strong>
+    <span>{{ note }}</span>
+  </figcaption>
+  <ul>
+    {{#bars}}
+    <li class="{{ kind }}">
+      <span>{{ name }}</span>
+      <span class="bar" style="--share: {{ share }}">{{ label }}</span>
+    </li>
+    {{/bars}}
+  </ul>
+</figure>
