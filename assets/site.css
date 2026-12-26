@@ -582,7 +582,7 @@ pre,
     gap: 24px;
 
     @container (min-width: 960px) {
-      grid-template-columns: 7fr 5fr;
+      grid-template-columns: 8fr 5fr;
     }
   }
 }
