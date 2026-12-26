@@ -502,19 +502,9 @@ pre,
     font-weight: 700;
   }
 
-  figure {
-    display: grid;
-    justify-items: center;
-    gap: 12px;
-  }
-
   img {
     width: 100%;
     height: auto;
-  }
-
-  figcaption {
-    font: 900 26px/1 var(--display);
   }
 
   @container (max-width: 760px) {
@@ -522,11 +512,9 @@ pre,
     gap: 28px;
     padding-block-start: 16px;
 
-    figure {
+    img {
       order: -1;
       justify-self: center;
-    }
-    img {
       width: min(56cqw, 300px);
     }
     h1 {
