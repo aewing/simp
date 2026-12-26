@@ -17,7 +17,7 @@
 
   --paper: light-dark(#fff, oklch(22% 0.01 70));
   --ink: light-dark(var(--black), var(--white));
-  --quiet: light-dark(oklch(44% 0.012 70), oklch(76% 0.012 80));
+  --quiet: light-dark(oklch(40% 0.012 70), oklch(82% 0.012 80));
   --rule: light-dark(oklch(88% 0.006 70), oklch(37% 0.012 70));
   --well: light-dark(oklch(95% 0.008 80), oklch(29% 0.012 70));
   --block: oklch(15% 0.007 70);
@@ -39,10 +39,12 @@
     env(safe-area-inset-left)
   );
   --gap: clamp(20px, 3cqw, 40px);
+  --header: 0px;
 
   background: var(--paper);
   /* The header stays in view, except where it takes two rows. */
   @media (min-width: 561px) {
+    --header: 64px;
     scroll-padding-top: 88px;
   }
   /* Phones enlarge some text, which breaks up blocks of code. */
@@ -94,7 +96,7 @@ body {
   flex-direction: column;
   min-height: 100dvh;
   color: var(--ink);
-  font: 17px/1.6 var(--sans);
+  font: 18px/1.6 var(--sans);
 }
 
 main {
@@ -115,7 +117,8 @@ h1 {
   font-size: clamp(34px, 11.5cqw, 96px);
 }
 h2 {
-  font-size: clamp(26px, 3.2cqw, 38px);
+  font-size: clamp(28px, 3.2cqw, 38px);
+  line-height: 1.15;
 }
 
 p {
@@ -179,12 +182,13 @@ code,
 pre,
 textarea {
   font-family: var(--mono);
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 15px;
+  line-height: 1.65;
 }
 
 :not(pre) > code {
   padding: 2px 5px;
+  font-size: 0.9em;
   background: var(--well);
   overflow-wrap: anywhere;
 }
@@ -231,7 +235,7 @@ pre {
 }
 
 ::highlight(comment) {
-  color: oklch(70% 0.012 80);
+  color: oklch(78% 0.012 80);
 }
 ::highlight(string) {
   color: oklch(84% 0.1 150);
@@ -470,7 +474,7 @@ pre {
   }
 
   figcaption {
-    font: 900 20px/1 var(--display);
+    font: 900 26px/1 var(--display);
   }
 
   @container (max-width: 760px) {
@@ -487,9 +491,6 @@ pre {
     }
     h1 {
       font-size: clamp(30px, 11.6cqw, 76px);
-    }
-    p {
-      font-size: 18px;
     }
   }
 }
@@ -550,7 +551,7 @@ pre {
     padding: 10px 20px;
     background: var(--orange);
     color: var(--black);
-    font: 13px/1.6 var(--mono);
+    font: 15px/1.6 var(--mono);
     overflow-wrap: anywhere;
   }
 
@@ -565,14 +566,11 @@ pre {
   }
 }
 
-/* The source, all of it, as small as it takes to fit. */
+/* The source, all of it */
 .whole {
-  --columns: 6;
-  --between: 20px;
-
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
+  gap: 40px;
   margin-block-start: clamp(64px, 8cqw, 104px);
   padding: clamp(48px, 6cqw, 80px) var(--edge);
 
@@ -584,49 +582,51 @@ pre {
     font-size: clamp(34px, 7cqw, 88px);
   }
 
-  .poster {
-    overflow: clip;
+  details {
+    border-block-start: 4px solid var(--white);
   }
+  summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px var(--gap);
+    align-items: baseline;
+    padding-block: 20px;
+    background: var(--block);
+    list-style: none;
+    cursor: pointer;
 
+    &::-webkit-details-marker {
+      display: none;
+    }
+    /* Orange text to press, like the links around it */
+    &::after {
+      grid-area: 2 / 2;
+      content: "Read it";
+      color: var(--orange);
+      font-weight: 700;
+      text-align: end;
+      text-decoration: underline 2px;
+      text-underline-offset: 0.2em;
+    }
+    &:hover::after {
+      text-decoration-thickness: 4px;
+    }
+  }
+  [open] > summary {
+    position: sticky;
+    top: var(--header);
+    border-block-end: 1px solid var(--rule);
+
+    &::after {
+      content: "Close";
+    }
+  }
+  strong {
+    font: 900 clamp(22px, 6.6cqw, 44px) / 1.1 var(--display);
+    overflow-wrap: anywhere;
+  }
   pre {
-    columns: var(--columns);
-    column-gap: var(--between);
-    padding: 0;
-    overflow: visible;
-    white-space: pre-wrap;
-    /* A line has room for 80 letters, each 0.6 as wide as it is tall. */
-    font-size: calc(
-      (100cqw - 2 * var(--edge) - (var(--columns) - 1) * var(--between)) /
-        (var(--columns) * 49)
-    );
-    line-height: 1.35;
-  }
-  code {
-    display: block;
-    font-size: inherit;
-    line-height: inherit;
-  }
-
-  @container (max-width: 760px) {
-    --columns: 3;
-    --between: 10px;
-  }
-
-  .hint {
-    display: none;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .hint {
-      display: inline;
-    }
-    .poster:hover {
-      cursor: crosshair;
-
-      pre {
-        scale: 3.6;
-        transform-origin: var(--x, 50%) var(--y, 50%);
-      }
-    }
+    padding-inline: 0;
   }
 }
 
@@ -643,7 +643,9 @@ pre {
     border-block-start: 4px solid var(--ink);
   }
   dt {
-    font: 900 20px/1.2 var(--display);
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.3;
   }
   a {
     color: inherit;
@@ -737,8 +739,8 @@ dl {
     min-height: 42px;
     padding: 0 6px 0 20px;
     border-block-end: 1px solid var(--rule);
-    color: oklch(78% 0.012 80);
-    font: 13px var(--mono);
+    color: oklch(86% 0.012 80);
+    font: 15px/1.4 var(--mono);
     overflow-wrap: anywhere;
   }
 
@@ -748,7 +750,7 @@ dl {
     padding: 4px 14px;
     background: none;
     color: var(--orange);
-    font: 700 13px var(--sans);
+    font: 700 15px var(--sans);
   }
 }
 
@@ -879,7 +881,9 @@ dl {
   a {
     display: block;
     width: fit-content;
-    font: 900 20px/1.3 var(--display);
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.3;
   }
 }
 
@@ -908,15 +912,13 @@ dl {
     border-block-end: 1px solid oklch(36% 0.012 70);
     background: var(--block);
     color: var(--white);
-    font: 700 15px/1.6 var(--sans);
+    font: 700 16px/1.6 var(--sans);
   }
   > .running > h2 {
     border: 0;
     background: var(--orange);
     color: var(--black);
-    font: inherit;
-    font-size: 15px;
-    font-weight: 700;
+    font: 700 16px/1.6 var(--sans);
   }
 
   iframe {
@@ -1000,7 +1002,7 @@ dl {
 
   li {
     display: grid;
-    grid-template-columns: 124px 1fr;
+    grid-template-columns: 136px 1fr;
     white-space: nowrap;
     align-items: center;
     line-height: 1.4;
@@ -1041,7 +1043,8 @@ dl {
   }
   strong {
     display: block;
-    font: 900 18px/1.2 var(--display);
+    font-size: 20px;
+    line-height: 1.3;
   }
   .square {
     width: calc(var(--largest) * var(--side));

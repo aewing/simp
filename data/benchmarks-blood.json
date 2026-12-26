@@ -1,0 +1,122 @@
+{
+  "node": "24.24.0",
+  "bun": "1.4.5",
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4
+  },
+  "rounds": 5,
+  "seconds": 2,
+  "results": [
+    {
+      "id": "node",
+      "runtime": "node",
+      "page": {
+        "median": 28094,
+        "low": 26761,
+        "high": 31971
+      },
+      "json": {
+        "median": 44889,
+        "low": 37417,
+        "high": 52529
+      }
+    },
+    {
+      "id": "simp",
+      "runtime": "node",
+      "page": {
+        "median": 11821,
+        "low": 11196,
+        "high": 13152
+      },
+      "gzip": {
+        "median": 8036,
+        "low": 7165,
+        "high": 9500
+      },
+      "json": {
+        "median": 28036,
+        "low": 22682,
+        "high": 29281
+      },
+      "kept": {
+        "median": 33439,
+        "low": 31640,
+        "high": 37021
+      }
+    },
+    {
+      "id": "blood",
+      "runtime": "node",
+      "page": {
+        "median": 20471,
+        "low": 18776,
+        "high": 24380
+      },
+      "gzip": {
+        "median": 12678,
+        "low": 12572,
+        "high": 13520
+      },
+      "json": {
+        "median": 50246,
+        "low": 40731,
+        "high": 53322
+      },
+      "kept": {
+        "median": 140629,
+        "low": 124500,
+        "high": 148242
+      }
+    },
+    {
+      "id": "simp",
+      "runtime": "bun",
+      "page": {
+        "median": 17827,
+        "low": 17427,
+        "high": 19303
+      },
+      "gzip": {
+        "median": 11362,
+        "low": 10403,
+        "high": 12826
+      },
+      "json": {
+        "median": 49551,
+        "low": 48030,
+        "high": 62262
+      },
+      "kept": {
+        "median": 57272,
+        "low": 50977,
+        "high": 61996
+      }
+    },
+    {
+      "id": "blood",
+      "runtime": "bun",
+      "page": {
+        "median": 21968,
+        "low": 20463,
+        "high": 23192
+      },
+      "gzip": {
+        "median": 13636,
+        "low": 12909,
+        "high": 14614
+      },
+      "json": {
+        "median": 54804,
+        "low": 46081,
+        "high": 55846
+      },
+      "kept": {
+        "median": 146390,
+        "low": 127115,
+        "high": 164101
+      }
+    }
+  ]
+}

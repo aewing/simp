@@ -85,7 +85,7 @@ The framework is six files:
 | `index.js`         | Starts the server                                    |
 
 [`blood/`](blood) is an experiment, which nothing else needs: a native server that
-runs the same site several times faster.
+answers up to four times as fast.
 
 Everything else is the site: `routes/`, `templates/`, `assets/`, `data/`, `lib/`,
 `layout.html` and `error.html`. Replace it with your own.

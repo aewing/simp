@@ -72,18 +72,21 @@ npm run dev</code></pre>
   <header>
     <h2>This is all of it</h2>
     <p>
-      The server and the template language are these three files. You are
-      looking at every one of their {{ home.lines }} lines.
-      <span class="hint">Point at some to read them.</span>
-      <a href="https://github.com/aewing/simp/blob/main/simp.js"
-        >Start reading on GitHub</a
-      >
+      The server and the template language are three files. That is {{
+      home.lines }} lines with the comments, so you can read them all.
     </p>
   </header>
-  <div class="poster" role="img" aria-label="The source code of simp">
-    <pre>
-{{#home.server}}<code class="language-js">{{ code }}
-</code>{{/home.server}}</pre>
+  <div>
+    {{#home.server}}
+    <details name="source">
+      <summary>
+        <strong>{{ file }}</strong>
+        <span>{{ lines }} lines</span>
+        <span>{{ about }}</span>
+      </summary>
+      <pre tabindex="0"><code class="language-js">{{ code }}</code></pre>
+    </details>
+    {{/home.server}}
   </div>
 </section>
 
@@ -146,13 +149,3 @@ npm run dev</code></pre>
     <p><a class="button" href="playground">Open the playground</a></p>
   </div>
 </section>
-
-<script type="module">
-  // Magnify the part of the source under the pointer.
-  const poster = document.querySelector(".poster");
-  poster.addEventListener("pointermove", ({ clientX, clientY }) => {
-    const { left, top, width, height } = poster.getBoundingClientRect();
-    poster.style.setProperty("--x", `${((clientX - left) / width) * 100}%`);
-    poster.style.setProperty("--y", `${((clientY - top) / height) * 100}%`);
-  });
-</script>

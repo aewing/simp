@@ -1,3 +1,4 @@
+import blood from "../data/benchmarks-blood.json" with { type: "json" };
 import bun from "../data/benchmarks-bun.json" with { type: "json" };
 import node from "../data/benchmarks-node.json" with { type: "json" };
 
@@ -49,6 +50,32 @@ function reuse({ results }) {
   return bars(rows, (r) => r.page.median);
 }
 
+/** simp behind its own server and behind the one in blood/, on each runtime. */
+function bloodCharts({ results }) {
+  const names = { node: "No framework", simp: "simp", blood: "simp + Blood" };
+  const chart = (test, title, runtime) => ({
+    title: `${title}, on ${runtime === "bun" ? "Bun" : "Node"}`,
+    note: "Longer is better",
+    bars: bars(
+      results
+        .filter((result) => result.runtime === runtime && result[test])
+        .map((result) => ({
+          ...result,
+          name: names[result.id],
+          id: result.id === "node" ? "node" : "simp",
+        })),
+      (r) => r[test].median
+    ),
+  });
+  return [
+    ["page", "Pages a second"],
+    ["json", "JSON responses a second"],
+    ["kept", "Reused pages a second"],
+  ].flatMap(([test, title]) =>
+    ["node", "bun"].map((runtime) => chart(test, title, runtime))
+  );
+}
+
 const range = (m) => m && `${count(m.low)} to ${count(m.high)}`;
 const table = ({ results }) =>
   results.map((result) => ({
@@ -74,6 +101,7 @@ export function GET() {
       seconds: node.seconds,
       gzip: count(simp.gzip.median),
       plain: count(simp.page.median),
+      blood: { ...blood, charts: bloodCharts(blood) },
       squares: squares(frameworks(node)),
       charts: {
         packages: {
