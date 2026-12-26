@@ -184,6 +184,9 @@ textarea {
   font-family: var(--mono);
   font-size: 15px;
   line-height: 1.65;
+  /* Some fonts for code, like the one on Windows, draw <!-- as an arrow. Show
+     what there is to type. */
+  font-variant-ligatures: none;
 }
 
 :not(pre) > code {
@@ -247,12 +250,11 @@ pre {
   color: oklch(84% 0.09 340);
 }
 ::highlight(number) {
-  color: oklch(84% 0.1 60);
+  color: oklch(84% 0.09 205);
 }
 /* What simp adds to HTML stands out from the HTML around it. */
 ::highlight(simp) {
-  background-color: #ffa30f;
-  color: #0e0b08;
+  color: #ffa30f;
 }
 
 /* A block's edge is cut by hand, and the gouge leaves marks beside it. */
