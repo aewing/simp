@@ -55,6 +55,7 @@
     (100cqw - 1200px) / 2,
     env(safe-area-inset-left)
   );
+  --weight: 400;
   --gap: clamp(20px, 3cqw, 40px);
   --header: 0px;
 
@@ -76,6 +77,17 @@
 }
 [data-theme="dark"] {
   color-scheme: dark;
+  --weight: 450;
+}
+/* Windows draws light text on dark thinner than macOS, which thickens it. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --weight: 450;
+  }
+}
+:root {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -115,7 +127,7 @@ body {
   flex-direction: column;
   min-height: 100dvh;
   color: var(--ink);
-  font: 18px/1.6 var(--sans);
+  font: var(--weight) 18px/1.6 var(--sans);
 }
 
 main {
@@ -202,8 +214,8 @@ pre,
 textarea {
   font-family: var(--mono);
   font-size: 15px;
-  font-weight: 450;
-  line-height: 1.65;
+  font-weight: 500;
+  line-height: 1.6;
   /* Some fonts for code, like the one on Windows, draw <!-- as an arrow. Show
      what there is to type. */
   font-variant-ligatures: none;
@@ -335,6 +347,8 @@ pre,
   align-items: center;
   gap: clamp(12px, 3vw, 32px);
   padding: 0 var(--edge);
+  /* No gap above it when the page is scrolled by part of a pixel */
+  box-shadow: 0 -2px var(--orange);
   view-transition-name: site-header;
 
   /* He is already on the homepage. */
@@ -768,10 +782,13 @@ dl {
     justify-content: space-between;
     min-height: 42px;
     padding: 0 6px 0 20px;
-    border-block-end: 1px solid var(--rule);
     color: var(--quiet);
-    font: 15px/1.4 var(--mono);
+    font: 500 15px/1.4 var(--mono);
     overflow-wrap: anywhere;
+  }
+  /* A border between the two can be lost when a browser rounds their edges. */
+  pre {
+    box-shadow: inset 0 1px var(--rule);
   }
 
   button {
