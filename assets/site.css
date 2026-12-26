@@ -79,15 +79,11 @@
   color-scheme: dark;
   --weight: 450;
 }
-/* Windows draws light text on dark thinner than macOS, which thickens it. */
+/* Windows draws light text on dark thinner than macOS does, so make up for it. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --weight: 450;
   }
-}
-:root {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 @media (prefers-reduced-motion: no-preference) {
