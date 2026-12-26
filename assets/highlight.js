@@ -83,6 +83,8 @@ const painted = new WeakMap();
 /** Highlight an element's text. Call it again after the text changes. */
 export function highlight(element, language) {
   if (!globalThis.CSS?.highlights) return;
+  // Someone who has chosen their own colors gets those.
+  if (matchMedia("(forced-colors: active)").matches) return;
   for (const [type, range] of painted.get(element) ?? []) {
     CSS.highlights.get(type).delete(range);
   }

@@ -94,5 +94,7 @@ Everything else is the site: `routes/`, `templates/`, `assets/`, `data/`, `lib/`
 
 [MIT](LICENSE)
 
-The site's headings are set in Dela Gothic One, under the
-[SIL Open Font License](assets/dela-gothic-one.txt).
+The site is set in Dela Gothic One, Atkinson Hyperlegible Next and Atkinson
+Hyperlegible Mono, under the SIL Open Font License
+([Dela Gothic](assets/dela-gothic-one.txt),
+[Atkinson Hyperlegible](assets/atkinson-hyperlegible.txt)).
