@@ -7,29 +7,46 @@
   font-weight: 400 900;
   font-display: swap;
 }
+/* Drawn by the Braille Institute so that no two letters look alike. Every system
+   gets the same ones, because their own differ in width, weight and shape. */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("atkinson-hyperlegible-next.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  src: url("atkinson-hyperlegible-mono.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
 
 :root {
   color-scheme: light dark;
 
-  --black: oklch(17% 0.008 70);
+  /* Text has an APCA contrast of 75 or more, or 70 where it is black on orange,
+     which is set heavier to make up for it. */
+  --black: oklch(14% 0.006 70);
   --white: oklch(98% 0.004 85);
-  --orange: #ffa30f;
+  --orange: #ffb02e;
+  --orange-text: oklch(86% 0.13 78);
 
-  --paper: light-dark(#fff, oklch(22% 0.01 70));
+  --paper: light-dark(#fff, oklch(20% 0.01 70));
   --ink: light-dark(var(--black), var(--white));
-  --quiet: light-dark(oklch(40% 0.012 70), oklch(82% 0.012 80));
-  --rule: light-dark(oklch(88% 0.006 70), oklch(37% 0.012 70));
-  --well: light-dark(oklch(95% 0.008 80), oklch(29% 0.012 70));
-  --block: oklch(15% 0.007 70);
-  --link: light-dark(oklch(45% 0.21 265), var(--orange));
+  --quiet: light-dark(oklch(40% 0.012 70), oklch(88% 0.012 80));
+  --rule: light-dark(oklch(84% 0.006 70), oklch(42% 0.012 70));
+  --well: light-dark(oklch(95% 0.008 80), oklch(27% 0.012 70));
+  --block: oklch(13% 0.006 70);
+  --link: light-dark(oklch(43% 0.21 265), var(--orange-text));
 
   /* A button, on whatever it is printed on. */
   --accent: light-dark(var(--black), var(--orange));
   --on-accent: light-dark(var(--white), var(--black));
 
   --display: "Dela Gothic One", "Arial Black", system-ui, sans-serif;
-  --sans: system-ui, sans-serif;
-  --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  --sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --mono: "Atkinson Hyperlegible Mono", ui-monospace, Consolas, monospace;
 
   /* Every page shares one left edge, inside a column up to 1200px wide and
      clear of a phone's camera. */
@@ -42,6 +59,8 @@
   --header: 0px;
 
   background: var(--paper);
+  /* Windows and Linux keep scrollbars in view, so they need to belong. */
+  scrollbar-color: var(--quiet) var(--well);
   /* The header stays in view, except where it takes two rows. */
   @media (min-width: 561px) {
     --header: 64px;
@@ -183,6 +202,7 @@ pre,
 textarea {
   font-family: var(--mono);
   font-size: 15px;
+  font-weight: 450;
   line-height: 1.65;
   /* Some fonts for code, like the one on Windows, draw <!-- as an arrow. Show
      what there is to type. */
@@ -207,11 +227,13 @@ textarea {
   --link: var(--black);
   --accent: var(--black);
   --on-accent: #fff;
-  --well: rgb(255 255 255 / 0.4);
+  --quiet: var(--black);
+  --well: rgb(255 255 255 / 0.45);
 
   background: var(--orange);
   color: var(--black);
   color-scheme: light;
+  font-weight: 500;
 }
 
 pre,
@@ -220,17 +242,23 @@ pre,
 .whole,
 .site-footer {
   --ink: var(--white);
-  --link: var(--orange);
-  --rule: oklch(36% 0.012 70);
+  --quiet: oklch(86% 0.012 80);
+  --link: var(--orange-text);
+  --rule: oklch(42% 0.012 70);
 
   background: var(--block);
   color: var(--white);
   color-scheme: dark;
+  scrollbar-color: var(--quiet) transparent;
 }
 
 pre {
   overflow-x: auto;
   padding: 20px;
+}
+pre,
+.table {
+  scrollbar-width: thin;
 }
 /* An orange outline shows on black, but not on the paper around it. */
 :is(pre, textarea):focus-visible {
@@ -238,23 +266,23 @@ pre {
 }
 
 ::highlight(comment) {
-  color: oklch(78% 0.012 80);
+  color: oklch(85% 0.012 80);
 }
 ::highlight(string) {
-  color: oklch(84% 0.1 150);
+  color: oklch(88% 0.12 150);
 }
 ::highlight(keyword) {
-  color: oklch(80% 0.1 255);
+  color: oklch(86% 0.085 250);
 }
 ::highlight(name) {
-  color: oklch(84% 0.09 340);
+  color: oklch(87% 0.09 340);
 }
 ::highlight(number) {
-  color: oklch(84% 0.09 205);
+  color: oklch(88% 0.09 205);
 }
 /* What simp adds to HTML stands out from the HTML around it. */
 ::highlight(simp) {
-  color: #ffa30f;
+  color: oklch(86% 0.15 78);
 }
 
 /* A block's edge is cut by hand, and the gouge leaves marks beside it. */
@@ -279,7 +307,7 @@ pre {
 
 .skip {
   position: absolute;
-  translate: 0 -100%;
+  translate: 0 -120%;
   padding: 8px 16px;
   background: var(--black);
   color: #fff;
@@ -553,7 +581,7 @@ pre {
     padding: 10px 20px;
     background: var(--orange);
     color: var(--black);
-    font: 15px/1.6 var(--mono);
+    font: 600 15px/1.6 var(--mono);
     overflow-wrap: anywhere;
   }
 
@@ -604,7 +632,7 @@ pre {
     &::after {
       grid-area: 2 / 2;
       content: "Read it";
-      color: var(--orange);
+      color: var(--orange-text);
       font-weight: 700;
       text-align: end;
       text-decoration: underline 2px;
@@ -741,7 +769,7 @@ dl {
     min-height: 42px;
     padding: 0 6px 0 20px;
     border-block-end: 1px solid var(--rule);
-    color: oklch(86% 0.012 80);
+    color: var(--quiet);
     font: 15px/1.4 var(--mono);
     overflow-wrap: anywhere;
   }
@@ -751,7 +779,7 @@ dl {
     align-self: stretch;
     padding: 4px 14px;
     background: none;
-    color: var(--orange);
+    color: var(--orange-text);
     font: 700 15px var(--sans);
   }
 }
@@ -911,7 +939,7 @@ dl {
   /* What to write in, and what comes out */
   > div > :is(label, h2) {
     padding: 10px 20px;
-    border-block-end: 1px solid oklch(36% 0.012 70);
+    border-block-end: 1px solid oklch(42% 0.012 70);
     background: var(--block);
     color: var(--white);
     font: 700 16px/1.6 var(--sans);
@@ -1069,5 +1097,55 @@ dl {
   th:not(:first-child) {
     text-align: end;
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Contrast */
+
+@media (prefers-contrast: more) {
+  :root {
+    --quiet: var(--ink);
+    --rule: var(--ink);
+  }
+}
+
+/* Windows can replace every color with a few of the reader's own, which takes the
+   shapes that are only a background with it. */
+@media (forced-colors: active) {
+  button,
+  .button {
+    border: 2px solid;
+  }
+  .site-header nav a:not(:hover, [aria-current]) {
+    border-color: Canvas;
+  }
+  .site-footer {
+    border-block-start: 1px solid;
+  }
+  .demo,
+  pre,
+  .editor {
+    border: 1px solid;
+  }
+  .bar::before,
+  .square {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+  .simp .bar::before,
+  .simp .square {
+    background: Highlight;
+  }
+  /* The text you type stays in view, so its colored copy is not needed. */
+  .editor pre {
+    visibility: hidden;
+  }
+  .hero,
+  .page-header,
+  .whole,
+  .site-footer {
+    &::after {
+      display: none;
+    }
   }
 }

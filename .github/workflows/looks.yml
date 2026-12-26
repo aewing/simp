@@ -1,0 +1,38 @@
+name: Looks
+
+# Pictures of the site on each system, under Artifacts on the run's page.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - assets/**
+      - routes/**
+      - templates/**
+      - layout.html
+      - .github/looks.js
+      - .github/workflows/looks.yml
+
+permissions:
+  contents: read
+
+jobs:
+  looks:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm install --no-save --no-package-lock playwright@1
+      - run: npx playwright install --with-deps firefox webkit
+      - run: node .github/looks.js looks
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: looks-${{ matrix.os }}
+          path: looks
+          retention-days: 14
