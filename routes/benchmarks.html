@@ -84,6 +84,28 @@
   </div>
 </section>
 
+<section class="band" id="blood">
+  <header>
+    <h2>With the Blood add-on</h2>
+    <p>
+      simp can run behind
+      <a href="guide#blood">an experimental native server</a>, which you build
+      yourself. It helps most when a page may be reused, because it then answers
+      without asking JavaScript.
+    </p>
+    <p>
+      It is a second process, so part of the gain is a second core. These
+      figures come from a run of their own, with a faster client, so do not
+      compare them with the others on this page.
+    </p>
+  </header>
+  <div class="pair">
+    {{#blood.charts}}
+    <!-- @template bars -->
+    {{/blood.charts}}
+  </div>
+</section>
+
 <section class="band">
   <header>
     <h2>How it was measured</h2>
@@ -107,6 +129,12 @@
       The test does not ask for compressed pages. Browsers do, and simp then
       sends far less but works harder for it: {{ gzip }} pages a second on Node,
       instead of {{ plain }}. The other apps do not compress unless you add it.
+    </p>
+    <p>
+      The Blood figures are medians of {{ blood.rounds }} rounds of {{
+      blood.seconds }} seconds for each server, also with 50 connections, on
+      Node {{ blood.node }} and Bun {{ blood.bun }}. They come from
+      <code>bench/blood.js</code>, which needs <code>wrk</code>.
     </p>
     <p>
       The apps and the script are in

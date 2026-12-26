@@ -31,15 +31,18 @@ Requests each second, for the site in [`bench/apps/simp`](../bench/apps/simp):
 
 |                  | Node 24 | with simp-front | Bun 1.4 | with simp-front |
 | ---------------- | ------: | --------------: | ------: | --------------: |
-| A page           |   9,300 |          18,800 |  16,500 |          20,400 |
-| The same, zipped |   4,900 |          10,000 |  10,200 |          12,200 |
-| JSON             |  23,000 |          47,500 |  46,300 |          54,700 |
-| A kept page      |  28,600 |         156,600 |  53,300 |         143,000 |
+| A page           |  11,821 |          20,471 |  17,827 |          21,968 |
+| The same, zipped |   8,036 |          12,678 |  11,362 |          13,636 |
+| JSON             |  28,036 |          50,246 |  49,551 |          54,804 |
+| A kept page      |  33,439 |         140,629 |  57,272 |         146,390 |
 
-These are medians of three short runs with 50 connections, on a virtual machine
-with four 2.1 GHz cores that also ran the load. Expect the ratios to hold better
-than the numbers. simp-front is a second process, so part of the gain is a second
-core. The same page from plain Node, written by hand, was served 24,600 times.
+These are medians of five rounds of 2 seconds with 50 connections, on a virtual
+machine with four 2.1 GHz cores that also ran the load. Expect the ratios to
+hold better than the numbers. simp-front is a second process, so part of the
+gain is a second core. The same page from plain Node, written by hand, was
+served 28,094 times.
+
+[`bench/blood.js`](../bench/blood.js) measures it again.
 
 ## What is different
 

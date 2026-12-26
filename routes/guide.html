@@ -19,6 +19,7 @@
       <li><a href="guide#components">Components</a></li>
       <li><a href="guide#errors">Errors</a></li>
       <li><a href="guide#export">Static export</a></li>
+      <li><a href="guide#blood">Blood add-on</a></li>
     </ul>
   </nav>
 
@@ -294,6 +295,39 @@ bun export.js</code></pre>
         <code>.github/workflows/pages.yml</code> publishes the export to GitHub
         Pages on every push to <code>main</code>. In the repository's Pages
         settings, choose GitHub Actions as the source.
+      </p>
+    </section>
+
+    <section id="blood">
+      <h2>Blood add-on</h2>
+      <p>
+        <strong>This is an experiment.</strong> simp can also run behind a small
+        native server, written in <a href="https://blood-lang.org">Blood</a>. It
+        looks after the connections and passes requests on to your routes, which
+        do not change. The <a href="benchmarks#blood">benchmarks</a> show what
+        it gains. It needs Linux or macOS, and you build it yourself, with Blood
+        and Clang 16 or later:
+      </p>
+      <figure class="source">
+        <figcaption>Terminal</figcaption>
+        <pre tabindex="0"><code class="language-sh">cd blood
+blood pkg fetch
+blood build simp.front.main -o simp-front</code></pre>
+      </figure>
+      <p>Then take <code>serve</code> from there:</p>
+      <figure class="source">
+        <figcaption>index.js</figcaption>
+        <pre
+          tabindex="0"
+        ><code class="language-js">import { serve } from "./blood/serve.js";
+import { createApp } from "./simp.js";</code></pre>
+      </figure>
+      <p>
+        Stay with the server simp comes with unless you have measured that it is
+        what holds you back. The add-on has
+        <a href="https://github.com/aewing/simp/tree/main/blood#readme"
+          >limits of its own</a
+        >, such as uploads of up to 16 MB.
       </p>
     </section>
   </div>
